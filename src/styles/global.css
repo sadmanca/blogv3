@@ -1137,6 +1137,12 @@ html.search-open {
   background-size: cover;
 }
 
+/* Defer rendering work for off-screen items in media-heavy grids. */
+.grid-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 17rem;
+}
+
 /* ── post thumbnail colours (needs to be global for view transitions) ── */
 .post-thumbnail          { background-color: var(--pt-thumb-bg); }
 .post-thumbnail-icon     { color:            var(--pt-thumb-icon); }

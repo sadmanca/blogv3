@@ -4,3 +4,9 @@
   Cache-Control: public, max-age=604800, must-revalidate
 /performance.js
   Cache-Control: public, max-age=604800, must-revalidate
+/goodreads-covers/*
+  Cache-Control: public, max-age=604800, must-revalidate
+/katex/*
+  Cache-Control: public, max-age=604800, must-revalidate
+/static/*
+  Cache-Control: public, max-age=604800, must-revalidate
