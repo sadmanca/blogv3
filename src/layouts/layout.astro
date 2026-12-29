@@ -113,20 +113,20 @@ const isDev = import.meta.env.DEV; // true when in development mode
     <div id="page-progress-bar" class="page-progress-bar" aria-hidden="true"></div>
     <StarSprite />
     <div class="flex h-fit min-h-screen flex-col gap-y-1 font-sans">
-      {latestPost && (
-        <Banner
-          type={`Latest post: `}
-          text={`${latestPost.data.title}`}
-          link={`/blog/${latestPost.id}`}
-        />
-      )}
-      <div
-        class="sticky top-0 z-50 divide-y xl:divide-none"
-      >
-        <Header />
-        <div id="toc-slot">
-          <slot name="subposts-navigation" />
-          <slot name="table-of-contents" />
+      <div class="sticky top-0 z-50">
+        {latestPost && (
+          <Banner
+            type={`Latest post: `}
+            text={`${latestPost.data.title}`}
+            link={`/blog/${latestPost.id}`}
+          />
+        )}
+        <div class="divide-y xl:divide-none">
+          <Header />
+          <div id="toc-slot">
+            <slot name="subposts-navigation" />
+            <slot name="table-of-contents" />
+          </div>
         </div>
       </div>
       <main class="grow" id="page-content">

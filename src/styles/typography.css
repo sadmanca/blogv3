@@ -46,7 +46,7 @@
     :where(h1, h2, h3, h4, h5, h6):not(
         :where([class~='not-prose'], [class~='not-prose'] *)
       ) {
-      @apply text-foreground scroll-mt-32 font-black xl:scroll-mt-20 tracking-tight;
+      @apply text-foreground scroll-mt-32 font-black xl:scroll-mt-24 tracking-tight;
       /* font-family: 'Handjet', ui-sans-serif, system-ui, sans-serif; */
       position: relative;
     }

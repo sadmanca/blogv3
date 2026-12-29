@@ -6,7 +6,7 @@ import {
   type Region,
 } from './heading-regions'
 
-const HEADER_OFFSET = 80
+const HEADER_OFFSET = 96
 
 const state = {
   links: [] as HTMLElement[],
