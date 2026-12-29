@@ -235,6 +235,10 @@ a[rel~="nofollow"]::after {
   }
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 /* ── page transition progress bar ── */
 .page-progress-bar {
   position: fixed;
@@ -250,8 +254,8 @@ a[rel~="nofollow"]::after {
   transform: translate3d(0, 0, 0) scaleX(var(--progress, 0));
   transform-origin: 0;
   transition:
-    transform 150ms ease-out,
-    opacity 75ms 75ms ease-in;
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease-out;
   will-change: transform, opacity;
 }
 
@@ -265,14 +269,6 @@ a[rel~="nofollow"]::after {
 ::view-transition-old(site-header),
 ::view-transition-new(site-header) {
   animation: none !important;
-}
-
-/* The header is translucent at rest; make it opaque for the transition
-   snapshots so the fading page doesn't ghost through it. */
-html[data-astro-transition] #site-header {
-  background-color: var(--background);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 @keyframes page-fade-out {
@@ -301,7 +297,7 @@ html[data-astro-transition] #site-header {
   html.page-is-leaving #toc-slot,
   html.page-is-leaving #banner,
   html.page-is-leaving footer {
-    animation: page-leave 400ms cubic-bezier(0.4, 0, 1, 1) both;
+    animation: page-leave 400ms cubic-bezier(0.37, 0, 0.63, 1) both;
   }
 }
 
@@ -312,11 +308,11 @@ html[data-astro-transition] #site-header {
 /* The old content has already faded out live on click; this mainly clears the
    progress bar/shell snapshot. The new page then fades in once it's ready. */
 ::view-transition-old(root) {
-  animation: 200ms cubic-bezier(0.4, 0, 1, 1) both page-fade-out;
+  animation: 180ms cubic-bezier(0.37, 0, 0.63, 1) both page-fade-out;
 }
 
 ::view-transition-new(root) {
-  animation: 600ms cubic-bezier(0, 0, 0.2, 1) both page-fade-in;
+  animation: 600ms cubic-bezier(0.33, 1, 0.68, 1) both page-fade-in;
 }
 
 @media (prefers-reduced-motion: reduce) {

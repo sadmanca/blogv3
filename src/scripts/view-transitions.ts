@@ -25,12 +25,17 @@ if (document.readyState === 'loading') {
 // old page snapshot in the view transition).
 
 const MIN_VALUE = 0.1
-const INITIAL_VALUE = 0.25
-const TRICKLE_VALUE = 0.03
-const TRICKLE_INTERVAL = 150
+const INITIAL_VALUE = 0.15
+const INITIAL_RANGE = 0.15
+const MAX_TRICKLE = 0.9
+const TRICKLE_VALUE = 0.02
+const TRICKLE_RANGE = 0.04
+const TRICKLE_INTERVAL = 200
 
-// Keep in sync with the `page-leave` animation duration in global.css.
+// Keep in sync with the `page-leave` animation duration and the progress bar's
+// transform transition duration in global.css.
 const PAGE_FADE_OUT_MS = 400
+const PROGRESS_COMPLETE_MS = 220
 
 function prefersReducedMotion() {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -115,23 +120,53 @@ function startProgress() {
   void bar.offsetWidth
   bar.style.transition = ''
 
-  progress = Math.random() * INITIAL_VALUE
+  progress = INITIAL_VALUE + Math.random() * INITIAL_RANGE
   setProgress(progress)
   trickleTimer = window.setInterval(() => {
-    setProgress(progress + Math.random() * TRICKLE_VALUE)
+    setProgress(
+      Math.min(
+        MAX_TRICKLE,
+        progress + TRICKLE_VALUE + Math.random() * TRICKLE_RANGE,
+      ),
+    )
   }, TRICKLE_INTERVAL)
 }
 
-function completeProgress() {
+/**
+ * Smoothly completes the bar to 100%. Called as soon as the next page has
+ * finished loading (not on abort), and awaited by the loader together with
+ * the fade-out so the old-page snapshot captures a full bar and the fill is
+ * visible rather than snapping.
+ */
+function fillProgress() {
   stopTrickle()
   const bar = getProgressBar()
-  if (!bar) return
-
-  // Jump straight to 100% so the old-page snapshot captures a full bar.
-  bar.style.transition = 'none'
-  bar.style.opacity = '1'
   progress = 1
-  bar.style.setProperty('--progress', '1')
+  if (!bar) return Promise.resolve()
+  bar.style.opacity = '1'
+
+  if (prefersReducedMotion()) {
+    bar.style.transition = 'none'
+    bar.style.setProperty('--progress', '1')
+    return Promise.resolve()
+  }
+
+  return new Promise<void>((resolve) => {
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      bar.removeEventListener('transitionend', onEnd)
+      window.clearTimeout(timeout)
+      resolve()
+    }
+    const onEnd = (event: TransitionEvent) => {
+      if (event.target === bar && event.propertyName === 'transform') finish()
+    }
+    bar.addEventListener('transitionend', onEnd)
+    const timeout = window.setTimeout(finish, PROGRESS_COMPLETE_MS + 80)
+    bar.style.setProperty('--progress', '1')
+  })
 }
 
 document.addEventListener('astro:before-preparation', (event) => {
@@ -144,7 +179,11 @@ document.addEventListener('astro:before-preparation', (event) => {
   const defaultLoader = event.loader
   const fadeDone = waitForPageFadeOut()
   event.loader = async () => {
-    await Promise.all([defaultLoader(), fadeDone])
+    const fetchAndFill = defaultLoader().then(async () => {
+      if (event.signal.aborted || event.defaultPrevented) return
+      await fillProgress()
+    })
+    await Promise.all([fetchAndFill, fadeDone])
   }
 
   // If another navigation interrupts this one, hide instead of leaving the
@@ -153,7 +192,6 @@ document.addEventListener('astro:before-preparation', (event) => {
   event.signal.addEventListener('abort', hideProgress, { once: true })
 })
 
-document.addEventListener('astro:after-preparation', completeProgress)
 document.addEventListener('astro:before-swap', () => {
   stopTrickle()
   document.documentElement.classList.remove('page-is-leaving')
