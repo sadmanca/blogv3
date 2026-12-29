@@ -3,6 +3,7 @@ import Link from '@/components/link.astro'
 import ThemeToggle from '@/components/ThemeToggle.astro'
 import { NAV_LINKS, SITE } from '@/consts'
 import MoreDropdown from '@/components/ui/more-dropdown.astro'
+import { Icon } from '@twodft/astro-icon/components'
 
 const { url } = Astro
 const currentPath = url.pathname
@@ -37,6 +38,21 @@ const currentPath = url.pathname
           ))
         }
       </nav>
+      <button
+        type="button"
+        id="search-open"
+        data-search-open
+        class="flex items-center gap-1.5 rounded-md p-1.5 text-sm text-foreground/60 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 cursor-pointer"
+        title="Search (Ctrl/⌘ K)"
+        aria-label="Search posts"
+        aria-haspopup="dialog"
+      >
+        <Icon name="lucide:search" class="size-4" />
+        <span class="hidden md:inline">Search</span>
+        <kbd class="hidden rounded border border-border/60 bg-muted/60 px-1.5 py-0.5 font-sans text-[10px] leading-none text-muted-foreground lg:inline">
+          Ctrl K
+        </kbd>
+      </button>
       <MoreDropdown />
       <ThemeToggle />
     </div>

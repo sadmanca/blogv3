@@ -11,6 +11,9 @@ pnpm-debug.log*
 .idea/
 teaser.pptx
 ~$teaser.pptx
+public/zbsearch-index.json
+public/zbsearch-static/
+
 .cloudflare/
 .cache/
 .agent-resource-policy.json
