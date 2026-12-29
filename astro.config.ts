@@ -48,10 +48,6 @@ function zbsearchIndexIntegration() {
     },
   }
 }
-      },
-    },
-  }
-}
 
 const expressiveCodePlugin = [
   rehypeExpressiveCode,
