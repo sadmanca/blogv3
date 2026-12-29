@@ -1,0 +1,554 @@
+---
+import { Icon } from '@twodft/astro-icon/components'
+---
+
+<div id="search-dialog" class="search-dialog" hidden>
+  <div class="search-backdrop" data-search-close></div>
+  <div
+    class="search-panel"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="search-title"
+  >
+    <h2 id="search-title" class="sr-only">Search posts</h2>
+    <div class="search-input-wrap">
+      <Icon name="lucide:search" class="search-input-icon" />
+      <input
+        id="search-input"
+        class="search-input"
+        type="search"
+        placeholder="Search posts…"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+        enterkeyhint="go"
+        role="combobox"
+        aria-expanded="false"
+        aria-controls="search-results"
+        aria-autocomplete="list"
+      />
+      <button
+        type="button"
+        class="search-close"
+        data-search-close
+        aria-label="Close search"
+      >
+        <Icon name="lucide:x" class="size-4" />
+      </button>
+    </div>
+    <div
+      id="search-results"
+      class="search-results"
+      role="listbox"
+      aria-label="Search results"
+    ></div>
+    <div class="search-footer">
+      <span class="search-footer-hint"><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+      <span class="search-footer-hint"><kbd>Enter</kbd> open</span>
+      <span class="search-footer-hint"><kbd>Esc</kbd> close</span>
+      <span class="search-footer-brand">Search by ZBSearch</span>
+    </div>
+  </div>
+</div>
+
+<script>
+  interface SearchHit {
+    id: string
+    url: string
+    title: string
+    section?: string
+    snippet?: string
+    breadcrumb?: string[]
+    category?: string
+  }
+
+  interface Engine {
+    searcher: (term: string, signal: AbortSignal) => Promise<SearchHit[]>
+    loadIndex: () => Promise<unknown>
+    Highlight: typeof import('@zbsearch/highlight')['Highlight']
+    highlightStrategy: typeof import('@zbsearch/highlight')['highlightStrategy']
+  }
+
+  const DEFAULT_HINT = 'Search posts by title, heading, or content.'
+  const DEBOUNCE_MS = 60
+  const LOADING_DELAY_MS = 140
+  const CLOSE_ANIMATION_MS = 170
+
+  let enginePromise: Promise<Engine> | null = null
+  let activeController: AbortController | null = null
+  let searchTimer: number | undefined
+  let loadingTimer: number | undefined
+  let closeTimer: number | undefined
+  let searchToken = 0
+  let results: { hit: SearchHit; link: HTMLAnchorElement }[] = []
+  let activeIndex = -1
+  let previousFocus: HTMLElement | null = null
+  let lastQuery = ''
+  let isOpen = false
+
+  function getDialog() {
+    return document.getElementById('search-dialog')
+  }
+
+  function prefersReducedMotion() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  }
+
+  function setTriggerExpanded(expanded: boolean) {
+    document.querySelectorAll('[data-search-open]').forEach((el) => {
+      el.setAttribute('aria-expanded', String(expanded))
+    })
+  }
+
+  function getInput() {
+    return document.getElementById('search-input') as HTMLInputElement | null
+  }
+
+  function getResultsEl() {
+    return document.getElementById('search-results')
+  }
+
+  function loadEngine(): Promise<Engine> {
+    if (enginePromise) return enginePromise
+
+    const promise = (async () => {
+      const [docs, highlightMod] = await Promise.all([
+        import('@zbsearch/docs-index'),
+        import('@zbsearch/highlight'),
+      ])
+
+      const loadIndex = docs.createIndexLoader(async () => {
+        const response = await fetch('/zbsearch-index.json')
+        if (!response.ok) throw new Error('Search index unavailable')
+        return response.json()
+      })
+
+      const searcher = docs.createSearcher(loadIndex, {
+        boost: { title: 4, section: 3, hierarchy: 1.5, content: 1 },
+        maxResults: 12,
+        tolerance: 1,
+        threshold: 0,
+        snippetLength: 150,
+      })
+
+      return {
+        searcher,
+        loadIndex,
+        Highlight: highlightMod.Highlight,
+        highlightStrategy: highlightMod.highlightStrategy,
+      } satisfies Engine
+    })().catch((error) => {
+      enginePromise = null
+      throw error
+    })
+
+    enginePromise = promise
+    return promise
+  }
+
+  function appendHighlighted(
+    parent: HTMLElement,
+    text: string,
+    query: string,
+    engine: Engine,
+  ) {
+    const trimmed = query.trim()
+    if (!trimmed) {
+      parent.append(document.createTextNode(text))
+      return
+    }
+
+    const highlighter = new engine.Highlight({
+      strategy: engine.highlightStrategy.PARTIAL_MATCH,
+    }).highlight(text, trimmed)
+
+    let cursor = 0
+    for (const position of highlighter.positions) {
+      if (position.start > cursor) {
+        parent.append(document.createTextNode(text.slice(cursor, position.start)))
+      }
+      const mark = document.createElement('mark')
+      mark.textContent = text.slice(position.start, position.end + 1)
+      parent.append(mark)
+      cursor = position.end + 1
+    }
+    if (cursor < text.length) {
+      parent.append(document.createTextNode(text.slice(cursor)))
+    }
+  }
+
+  function setActive(index: number) {
+    if (results.length === 0) {
+      activeIndex = -1
+      const input = getInput()
+      input?.removeAttribute('aria-activedescendant')
+      return
+    }
+
+    const next = Math.max(0, Math.min(results.length - 1, index))
+    if (next === activeIndex) return
+    activeIndex = next
+    results.forEach((result, i) => {
+      const active = i === activeIndex
+      result.link.classList.toggle('is-active', active)
+      result.link.setAttribute('aria-selected', String(active))
+    })
+
+    const input = getInput()
+    const activeLink = results[activeIndex]?.link
+    if (input && activeLink) {
+      input.setAttribute('aria-activedescendant', activeLink.id)
+      activeLink.scrollIntoView({ block: 'nearest' })
+    }
+  }
+
+  function renderMessage(message: string, stateClass = '') {
+    const container = getResultsEl()
+    if (!container) return
+    results = []
+    activeIndex = -1
+    container.replaceChildren()
+    const div = document.createElement('div')
+    div.className = `search-state ${stateClass}`.trim()
+    div.textContent = message
+    container.append(div)
+    getInput()?.setAttribute('aria-expanded', 'false')
+    getInput()?.removeAttribute('aria-activedescendant')
+  }
+
+  function renderState(message: string) {
+    renderMessage(message)
+  }
+
+  function renderLoading() {
+    const container = getResultsEl()
+    if (!container) return
+    container.replaceChildren()
+    const wrap = document.createElement('div')
+    wrap.className = 'search-loading'
+    wrap.setAttribute('aria-hidden', 'true')
+    for (let i = 0; i < 3; i++) {
+      const row = document.createElement('div')
+      row.className = 'search-loading-row'
+      const title = document.createElement('span')
+      title.className = 'search-loading-bar search-loading-title'
+      const line = document.createElement('span')
+      line.className = 'search-loading-bar search-loading-line'
+      row.append(title, line)
+      wrap.append(row)
+    }
+    container.append(wrap)
+    const sr = document.createElement('div')
+    sr.className = 'search-state sr-only'
+    sr.textContent = 'Searching…'
+    container.append(sr)
+    getInput()?.setAttribute('aria-expanded', 'false')
+  }
+
+  function renderResults(hits: SearchHit[], query: string, engine: Engine) {
+    const container = getResultsEl()
+    if (!container) return
+
+    container.replaceChildren()
+    results = []
+    activeIndex = -1
+    getInput()?.setAttribute('aria-expanded', 'true')
+
+    if (hits.length === 0) {
+      renderState(`No results for “${query.trim()}”`)
+      return
+    }
+
+    hits.forEach((hit, index) => {
+      const link = document.createElement('a')
+      link.className = 'search-result'
+      link.href = hit.url
+      link.id = `search-result-${index}`
+      link.setAttribute('role', 'option')
+      link.setAttribute('aria-selected', 'false')
+      link.dataset.searchResult = 'true'
+      link.dataset.searchIndex = String(index)
+      if (!prefersReducedMotion()) {
+        link.style.animationDelay = `${Math.min(index, 8) * 24}ms`
+      }
+
+      const title = document.createElement('span')
+      title.className = 'search-result-title'
+      appendHighlighted(title, hit.title, query, engine)
+      link.append(title)
+
+      if (hit.section && hit.section !== hit.title) {
+        const section = document.createElement('span')
+        section.className = 'search-result-section'
+        appendHighlighted(section, hit.section, query, engine)
+        link.append(section)
+      }
+
+      const breadcrumbParts = hit.breadcrumb?.filter(Boolean) ?? []
+      if (breadcrumbParts.length > 0) {
+        const breadcrumb = document.createElement('span')
+        breadcrumb.className = 'search-result-breadcrumb'
+        breadcrumb.textContent = breadcrumbParts.join(' › ')
+        link.append(breadcrumb)
+      }
+
+      if (hit.snippet) {
+        const snippet = document.createElement('span')
+        snippet.className = 'search-result-snippet'
+        appendHighlighted(snippet, hit.snippet, query, engine)
+        link.append(snippet)
+      }
+
+      container.append(link)
+      results.push({ hit, link })
+    })
+
+    setActive(0)
+  }
+
+  async function runSearch(rawTerm: string) {
+    const term = rawTerm.trim()
+    window.clearTimeout(loadingTimer)
+
+    if (!term) {
+      renderMessage(DEFAULT_HINT)
+      return
+    }
+
+    const token = ++searchToken
+    activeController?.abort()
+    activeController = new AbortController()
+
+    // Only show the loading skeleton if the query takes a noticeable moment;
+    // fast local queries swap results in without a flash.
+    loadingTimer = window.setTimeout(() => {
+      if (token === searchToken) renderLoading()
+    }, LOADING_DELAY_MS)
+
+    let engine: Engine
+    try {
+      engine = await loadEngine()
+      await engine.loadIndex()
+    } catch {
+      window.clearTimeout(loadingTimer)
+      if (token === searchToken) renderMessage('Search is unavailable right now.')
+      return
+    }
+
+    if (token !== searchToken) return
+
+    try {
+      const hits = await engine.searcher(term, activeController.signal)
+      window.clearTimeout(loadingTimer)
+      if (token !== searchToken) return
+      renderResults(hits as SearchHit[], term, engine)
+    } catch (error) {
+      window.clearTimeout(loadingTimer)
+      if ((error as { name?: string })?.name === 'AbortError') return
+      if (token === searchToken) renderMessage('Search failed. Please try again.')
+    }
+  }
+
+  function scheduleSearch(value: string) {
+    window.clearTimeout(searchTimer)
+    searchTimer = window.setTimeout(() => {
+      void runSearch(value)
+    }, DEBOUNCE_MS)
+  }
+
+  function openDialog() {
+    const dialog = getDialog()
+    const input = getInput()
+    if (!dialog || !input || isOpen) return
+
+    window.clearTimeout(closeTimer)
+    isOpen = true
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    dialog.hidden = false
+    document.documentElement.classList.add('search-open')
+    setTriggerExpanded(true)
+    requestAnimationFrame(() => {
+      if (isOpen) dialog.classList.add('is-open')
+    })
+
+    input.value = lastQuery
+    input.focus()
+    input.select()
+
+    // Warm the engine/index as soon as the dialog opens.
+    void loadEngine()
+      .then((engine) => engine.loadIndex())
+      .catch(() => {})
+
+    if (input.value.trim()) {
+      void runSearch(input.value)
+    } else {
+      renderMessage(DEFAULT_HINT)
+    }
+  }
+
+  function closeDialog(restoreFocus = true, immediate = false) {
+    const dialog = getDialog()
+    if (!dialog || !isOpen) return
+
+    isOpen = false
+    window.clearTimeout(searchTimer)
+    window.clearTimeout(loadingTimer)
+    window.clearTimeout(closeTimer)
+    activeController?.abort()
+    searchToken++
+    dialog.classList.remove('is-open')
+    document.documentElement.classList.remove('search-open')
+    setTriggerExpanded(false)
+    lastQuery = getInput()?.value ?? lastQuery
+
+    if (restoreFocus && previousFocus?.isConnected) {
+      previousFocus.focus()
+    }
+    previousFocus = null
+
+    if (immediate || prefersReducedMotion()) {
+      dialog.hidden = true
+    } else {
+      closeTimer = window.setTimeout(() => {
+        if (!isOpen) dialog.hidden = true
+      }, CLOSE_ANIMATION_MS)
+    }
+  }
+
+  document.addEventListener('click', (event) => {
+    const target = event.target
+    if (!(target instanceof Element)) return
+
+    if (target.closest('[data-search-open]')) {
+      event.preventDefault()
+      openDialog()
+      return
+    }
+
+    if (target.closest('[data-search-close]')) {
+      event.preventDefault()
+      closeDialog()
+      return
+    }
+
+    if (target.closest('[data-search-result]')) {
+      // Let the anchor's click reach Astro's ClientRouter; just dismiss the
+      // dialog synchronously so the page transition starts cleanly.
+      closeDialog(false, true)
+    }
+  })
+
+  function warmSearch() {
+    void loadEngine()
+      .then((engine) => engine.loadIndex())
+      .catch(() => {})
+  }
+
+  document.addEventListener('pointerenter', (event) => {
+    const target = event.target
+    if (target instanceof Element && target.closest('[data-search-open]')) {
+      warmSearch()
+    }
+  }, true)
+
+  document.addEventListener('focusin', (event) => {
+    const target = event.target
+    if (target instanceof Element && target.closest('[data-search-open]')) {
+      warmSearch()
+    }
+  })
+
+  document.addEventListener('pointermove', (event) => {
+    if (!isOpen) return
+    const target = event.target
+    if (!(target instanceof Element)) return
+    const link = target.closest<HTMLElement>('[data-search-result]')
+    if (!link) return
+    const index = Number(link.dataset.searchIndex)
+    if (Number.isInteger(index) && index !== activeIndex) setActive(index)
+  })
+
+  document.addEventListener('keydown', (event) => {
+    const key = event.key.toLowerCase()
+    if ((event.metaKey || event.ctrlKey) && key === 'k') {
+      if (event.altKey || event.shiftKey) return
+      event.preventDefault()
+      if (!isOpen) openDialog()
+      else closeDialog()
+      return
+    }
+
+    const dialog = getDialog()
+    if (!dialog || !isOpen) return
+
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      closeDialog()
+      return
+    }
+
+    if (event.key === 'Tab') {
+      const panel = dialog.querySelector('.search-panel')
+      if (!panel) return
+      const focusable = Array.from(
+        panel.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null)
+      if (focusable.length === 0) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+  })
+
+  document.addEventListener('input', (event) => {
+    const target = event.target
+    if (!(target instanceof HTMLInputElement) || target.id !== 'search-input') return
+    lastQuery = target.value
+    scheduleSearch(target.value)
+  })
+
+  document.addEventListener('keydown', (event) => {
+    const target = event.target
+    if (!(target instanceof HTMLInputElement) || target.id !== 'search-input') return
+    if (results.length === 0) return
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setActive(activeIndex + 1)
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setActive(activeIndex <= 0 ? results.length - 1 : activeIndex - 1)
+    } else if (event.key === 'Enter' && activeIndex >= 0) {
+      event.preventDefault()
+      results[activeIndex].link.click()
+    }
+  })
+
+  document.addEventListener('astro:before-preparation', () => {
+    closeDialog(false, true)
+  })
+
+  document.addEventListener('astro:after-swap', () => {
+    isOpen = false
+    document.documentElement.classList.remove('search-open')
+    const dialog = getDialog()
+    if (dialog) dialog.hidden = true
+    setTriggerExpanded(false)
+  })
+
+  // Show the platform-appropriate shortcut hint.
+  if (/Mac|iPhone|iPad/.test(navigator.platform)) {
+    document.querySelectorAll('#search-open kbd').forEach((kbd) => {
+      kbd.textContent = '⌘K'
+    })
+  }
+</script>

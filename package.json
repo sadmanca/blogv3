@@ -48,6 +48,8 @@
     "@twodft/astro-icon": "^1.2.4",
     "@types/react": "^19.1.8",
     "@types/react-dom": "19.1.0",
+    "@zbsearch/docs-index": "^4.0.6",
+    "@zbsearch/highlight": "^4.0.6",
     "astro": "7.5.4",
     "astro-loader-goodreads": "1.3.1",
     "astro-webrings": "0.1.5",
@@ -69,7 +71,8 @@
     "tailwind-merge": "^3.3.0",
     "tailwindcss": "4.3.5",
     "typescript": "^5.8.3",
-    "xml2js": "^0.6.2"
+    "xml2js": "^0.6.2",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@iconify-icons/tabler": "^1.2.95",
