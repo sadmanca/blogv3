@@ -53,7 +53,7 @@ async function buildRecords() {
     const parsed = parseMarkdown(source, { dialect: 'mdx' })
     const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : parsed.title ?? postIdFor(filePath, data)
     const id = postIdFor(filePath, data)
-    const postUrl = `/blog/${id}`
+    const postUrl = `/blog/${id}/`
     const sections = parsed.sections.filter((section) => section.content.trim())
 
     for (const section of sections) {
