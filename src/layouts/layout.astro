@@ -111,9 +111,59 @@ const isDev = import.meta.env.DEV; // true when in development mode
   </Head>
   <body>
     <div id="page-progress-bar" class="page-progress-bar" aria-hidden="true"></div>
+    <div id="page-transition-shimmer" class="page-transition-shimmer" aria-hidden="true">
+      <div class="page-shimmer-inner">
+        <div class="shimmer-breadcrumb">
+          <span class="shimmer-block s-home"></span>
+          <span class="shimmer-block s-sep"></span>
+          <span class="shimmer-block s-crumb1"></span>
+          <span class="shimmer-block s-sep"></span>
+          <span class="shimmer-block s-crumb2"></span>
+        </div>
+        <div class="shimmer-block shimmer-heading"></div>
+        <div class="shimmer-pills">
+          <span class="shimmer-block s-pill1"></span>
+          <span class="shimmer-block s-pill2"></span>
+          <span class="shimmer-block s-pill3"></span>
+        </div>
+        <div class="shimmer-post">
+          <div class="shimmer-block shimmer-line w-100"></div>
+          <div class="shimmer-block shimmer-line w-95"></div>
+          <div class="shimmer-block shimmer-line w-90"></div>
+          <div class="shimmer-block shimmer-line w-70"></div>
+          <div class="shimmer-block shimmer-line w-85"></div>
+        </div>
+        <div class="shimmer-cards">
+          <div class="shimmer-card">
+            <div class="shimmer-block shimmer-thumb"></div>
+            <div class="shimmer-card-body">
+              <div class="shimmer-block shimmer-card-title"></div>
+              <div class="shimmer-block shimmer-card-line w-75"></div>
+              <div class="shimmer-block shimmer-card-line w-50"></div>
+            </div>
+          </div>
+          <div class="shimmer-card">
+            <div class="shimmer-block shimmer-thumb"></div>
+            <div class="shimmer-card-body">
+              <div class="shimmer-block shimmer-card-title"></div>
+              <div class="shimmer-block shimmer-card-line w-70"></div>
+              <div class="shimmer-block shimmer-card-line w-45"></div>
+            </div>
+          </div>
+          <div class="shimmer-card">
+            <div class="shimmer-block shimmer-thumb"></div>
+            <div class="shimmer-card-body">
+              <div class="shimmer-block shimmer-card-title"></div>
+              <div class="shimmer-block shimmer-card-line w-75"></div>
+              <div class="shimmer-block shimmer-card-line w-55"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
     <StarSprite />
     <div class="flex h-fit min-h-screen flex-col gap-y-1 font-sans">
-      <div class="sticky top-0 z-50">
+      <div id="site-top-chrome" class="sticky top-0 z-50">
         {latestPost && (
           <Banner
             type={`Latest post: `}

@@ -80,6 +80,55 @@ function waitForPageFadeOut() {
   })
 }
 
+// ── Transition shimmer ────────────────────────────────────────────────────
+// If the next page is still loading after the old content has faded out,
+// reveal a lightweight skeleton/shimmer in the content area so the wait never
+// looks dead. Fast navigations never trigger it; once shown it stays in the
+// old-page snapshot and dissolves into the new page's fade-in.
+
+const SHIMMER_REVEAL_DELAY_MS = PAGE_FADE_OUT_MS + 40
+
+let shimmerToken = 0
+let shimmerTimer: number | undefined
+
+function getShimmer() {
+  return document.getElementById('page-transition-shimmer')
+}
+
+function getShimmerKind(pathname: string) {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  if (/^\/blog\/\d+$/.test(path)) return 'listing'
+  if (path === '/blog') return 'listing'
+  if (path.startsWith('/blog/')) return 'post'
+  if (path === '/reading') return 'grid'
+  if (path === '/tags' || path.startsWith('/tags/')) return 'listing'
+  return 'generic'
+}
+
+function stopShimmerTimer() {
+  if (shimmerTimer !== undefined) {
+    window.clearTimeout(shimmerTimer)
+    shimmerTimer = undefined
+  }
+}
+
+function showShimmer(kind: string) {
+  const shimmer = getShimmer()
+  if (!shimmer) return
+
+  const chrome = document.getElementById('site-top-chrome')
+  const chromeHeight = chrome ? Math.round(chrome.getBoundingClientRect().height) : 76
+  shimmer.style.top = `${chromeHeight}px`
+  shimmer.dataset.kind = kind
+  shimmer.classList.add('is-visible')
+}
+
+function hideShimmer() {
+  stopShimmerTimer()
+  const shimmer = getShimmer()
+  if (shimmer) shimmer.classList.remove('is-visible')
+}
+
 let progress = 0
 let trickleTimer: number | undefined
 
@@ -176,10 +225,20 @@ document.addEventListener('astro:before-preparation', (event) => {
 
   startProgress()
 
+  const token = ++shimmerToken
+  let fetchDone = false
+  stopShimmerTimer()
+  shimmerTimer = window.setTimeout(() => {
+    if (token !== shimmerToken || fetchDone) return
+    showShimmer(getShimmerKind(event.to.pathname))
+  }, SHIMMER_REVEAL_DELAY_MS)
+
   const defaultLoader = event.loader
   const fadeDone = waitForPageFadeOut()
   event.loader = async () => {
     const fetchAndFill = defaultLoader().then(async () => {
+      fetchDone = true
+      if (token === shimmerToken) stopShimmerTimer()
       if (event.signal.aborted || event.defaultPrevented) return
       await fillProgress()
     })
@@ -194,10 +253,14 @@ document.addEventListener('astro:before-preparation', (event) => {
 
 document.addEventListener('astro:before-swap', () => {
   stopTrickle()
+  stopShimmerTimer()
   document.documentElement.classList.remove('page-is-leaving')
+  hideShimmer()
 })
 document.addEventListener('astro:page-load', () => {
   stopTrickle()
+  stopShimmerTimer()
   progress = 0
   document.documentElement.classList.remove('page-is-leaving')
+  hideShimmer()
 })
