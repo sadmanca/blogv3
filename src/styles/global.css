@@ -835,6 +835,15 @@ html.search-open {
   }
 }
 
+/* ── LQIP image placeholders ── */
+.lqip-image:not(.loaded) {
+  background-color: color-mix(in oklab, var(--foreground) 7%, var(--background));
+  background-image: var(--lqip-image);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: cover;
+}
+
 /* ── post thumbnail colours (needs to be global for view transitions) ── */
 .post-thumbnail          { background-color: var(--pt-thumb-bg); }
 .post-thumbnail-icon     { color:            var(--pt-thumb-icon); }
