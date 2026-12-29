@@ -95,16 +95,6 @@ function getShimmer() {
   return document.getElementById('page-transition-shimmer')
 }
 
-function getShimmerKind(pathname: string) {
-  const path = pathname.replace(/\/+$/, '') || '/'
-  if (/^\/blog\/\d+$/.test(path)) return 'listing'
-  if (path === '/blog') return 'listing'
-  if (path.startsWith('/blog/')) return 'post'
-  if (path === '/reading') return 'grid'
-  if (path === '/tags' || path.startsWith('/tags/')) return 'listing'
-  return 'generic'
-}
-
 function stopShimmerTimer() {
   if (shimmerTimer !== undefined) {
     window.clearTimeout(shimmerTimer)
@@ -112,14 +102,13 @@ function stopShimmerTimer() {
   }
 }
 
-function showShimmer(kind: string) {
+function showShimmer() {
   const shimmer = getShimmer()
   if (!shimmer) return
 
   const chrome = document.getElementById('site-top-chrome')
   const chromeHeight = chrome ? Math.round(chrome.getBoundingClientRect().height) : 76
   shimmer.style.top = `${chromeHeight}px`
-  shimmer.dataset.kind = kind
   shimmer.classList.add('is-visible')
 }
 
@@ -230,7 +219,7 @@ document.addEventListener('astro:before-preparation', (event) => {
   stopShimmerTimer()
   shimmerTimer = window.setTimeout(() => {
     if (token !== shimmerToken || fetchDone) return
-    showShimmer(getShimmerKind(event.to.pathname))
+    showShimmer()
   }, SHIMMER_REVEAL_DELAY_MS)
 
   const defaultLoader = event.loader
