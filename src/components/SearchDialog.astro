@@ -92,12 +92,20 @@ import { Icon } from '@twodft/astro-icon/components'
     highlightStrategy: typeof import('@zbsearch/highlight')['highlightStrategy']
   }
 
+  interface SearchGroup {
+    key: string
+    title: string
+    url: string
+    hits: SearchHit[]
+  }
+
   const EMPTY_TITLE = 'Start typing to search'
   const EMPTY_DESCRIPTION = 'Find posts by title, heading, or content.'
   const DEBOUNCE_MS = 60
   const LOADING_DELAY_MS = 140
   const CLOSE_ANIMATION_MS = 220
-  const MAX_RESULTS = 12
+  const MAX_RESULTS = 24
+  const VISIBLE_MATCHES_PER_GROUP = 4
 
   let enginePromise: Promise<Engine> | null = null
   let activeController: AbortController | null = null
@@ -106,7 +114,7 @@ import { Icon } from '@twodft/astro-icon/components'
   let closeTimer: number | undefined
   let searchToken = 0
   let results: { hit: SearchHit; link: HTMLAnchorElement }[] = []
-  let activeIndex = -1
+  let activeLink: HTMLAnchorElement | null = null
   let previousFocus: HTMLElement | null = null
   let lastQuery = ''
   let isOpen = false
@@ -222,28 +230,164 @@ import { Icon } from '@twodft/astro-icon/components'
     }
   }
 
-  function setActive(index: number) {
-    if (results.length === 0) {
-      activeIndex = -1
-      const input = getInput()
-      input?.removeAttribute('aria-activedescendant')
-      return
-    }
-
-    const next = Math.max(0, Math.min(results.length - 1, index))
-    if (next === activeIndex) return
-    activeIndex = next
-    results.forEach((result, i) => {
-      const active = i === activeIndex
+  function setActiveLink(link: HTMLAnchorElement | null, scroll = true) {
+    if (activeLink === link) return
+    activeLink = link
+    results.forEach((result) => {
+      const active = result.link === link
       result.link.classList.toggle('is-active', active)
       result.link.setAttribute('aria-selected', String(active))
     })
 
     const input = getInput()
-    const activeLink = results[activeIndex]?.link
-    if (input && activeLink) {
-      input.setAttribute('aria-activedescendant', activeLink.id)
-      activeLink.scrollIntoView({ block: 'nearest' })
+    if (!input) return
+    if (link) {
+      input.setAttribute('aria-activedescendant', link.id)
+      if (scroll) link.scrollIntoView({ block: 'nearest' })
+    } else {
+      input.removeAttribute('aria-activedescendant')
+    }
+  }
+
+  function getVisibleResultLinks() {
+    return results.filter((result) => !result.link.hidden).map((result) => result.link)
+  }
+
+  function moveActive(delta: number) {
+    const links = getVisibleResultLinks()
+    if (links.length === 0) {
+      setActiveLink(null)
+      return
+    }
+
+    const currentIndex = activeLink ? links.indexOf(activeLink) : -1
+    if (currentIndex === -1) {
+      setActiveLink(delta > 0 ? links[0] : links[links.length - 1])
+      return
+    }
+
+    const nextIndex = (currentIndex + delta + links.length) % links.length
+    setActiveLink(links[nextIndex])
+  }
+
+  function pageKeyForUrl(url: string) {
+    try {
+      const parsed = new URL(url, window.location.origin)
+      return parsed.origin === window.location.origin
+        ? parsed.pathname
+        : `${parsed.origin}${parsed.pathname}`
+    } catch {
+      return url.split('#')[0]
+    }
+  }
+
+  function pageUrlForUrl(url: string) {
+    try {
+      const parsed = new URL(url, window.location.origin)
+      return parsed.origin === window.location.origin
+        ? `${parsed.pathname}${parsed.search}`
+        : `${parsed.origin}${parsed.pathname}${parsed.search}`
+    } catch {
+      return url.split('#')[0]
+    }
+  }
+
+  function groupHitsByPage(hits: SearchHit[]): SearchGroup[] {
+    const groups = new Map<string, SearchGroup>()
+
+    for (const hit of hits) {
+      const key = pageKeyForUrl(hit.url)
+      const existing = groups.get(key)
+      if (existing) {
+        existing.hits.push(hit)
+        continue
+      }
+      groups.set(key, {
+        key,
+        title: hit.title,
+        url: pageUrlForUrl(hit.url),
+        hits: [hit],
+      })
+    }
+
+    return [...groups.values()]
+  }
+
+  function createResultLink(
+    hit: SearchHit,
+    index: number,
+    groupTitle: string,
+    query: string,
+    engine: Engine,
+  ) {
+    const link = document.createElement('a')
+    link.className = 'search-result'
+    link.href = hit.url
+    link.id = `search-result-${index}`
+    link.setAttribute('role', 'option')
+    link.setAttribute('aria-selected', 'false')
+    link.dataset.searchResult = 'true'
+
+    const heading = document.createElement('span')
+    heading.className = 'search-result-heading'
+
+    const breadcrumbParts = hit.breadcrumb?.filter(Boolean) ?? []
+    if (breadcrumbParts.length > 0) {
+      const breadcrumb = document.createElement('span')
+      breadcrumb.className = 'search-result-breadcrumb'
+      appendHighlighted(breadcrumb, breadcrumbParts.join(' › '), query, engine)
+      heading.append(breadcrumb)
+
+      const separator = document.createElement('span')
+      separator.className = 'search-result-sep'
+      separator.setAttribute('aria-hidden', 'true')
+      separator.textContent = '›'
+      heading.append(separator)
+    }
+
+    const section = hit.section?.trim() ?? ''
+    const isOverview = !section || section === groupTitle.trim()
+    const title = document.createElement('span')
+    title.className = 'search-result-title'
+    if (isOverview) title.classList.add('is-overview')
+    appendHighlighted(title, isOverview ? 'Overview' : section, query, engine)
+    heading.append(title)
+    link.append(heading)
+
+    if (hit.snippet) {
+      const snippet = document.createElement('span')
+      snippet.className = 'search-result-snippet'
+      appendHighlighted(snippet, hit.snippet, query, engine)
+      link.append(snippet)
+    }
+
+    return link
+  }
+
+  function toggleGroup(button: HTMLButtonElement) {
+    const group = button.closest<HTMLElement>('[data-search-group]')
+    if (!group) return
+
+    const extraLinks = Array.from(
+      group.querySelectorAll<HTMLAnchorElement>('.search-result[data-search-extra="true"]'),
+    )
+    const expanded = button.getAttribute('aria-expanded') === 'true'
+    const nextExpanded = !expanded
+    extraLinks.forEach((link) => {
+      link.hidden = !nextExpanded
+    })
+    button.setAttribute('aria-expanded', String(nextExpanded))
+
+    const label = button.querySelector<HTMLElement>('.search-group-toggle-label')
+    if (label) {
+      const hiddenCount = extraLinks.length
+      label.textContent = nextExpanded
+        ? 'Show fewer matches'
+        : `Show ${hiddenCount} more match${hiddenCount === 1 ? '' : 'es'}`
+    }
+
+    if (!nextExpanded && activeLink?.hidden) {
+      setActiveLink(getVisibleResultLinks()[0] ?? null)
     }
   }
 
@@ -252,7 +396,7 @@ import { Icon } from '@twodft/astro-icon/components'
     if (!container) return
 
     results = []
-    activeIndex = -1
+    activeLink = null
     container.replaceChildren()
     container.setAttribute('aria-busy', 'false')
 
@@ -289,7 +433,7 @@ import { Icon } from '@twodft/astro-icon/components'
     if (!container) return
 
     results = []
-    activeIndex = -1
+    activeLink = null
     container.replaceChildren()
     container.setAttribute('aria-busy', 'true')
 
@@ -318,7 +462,7 @@ import { Icon } from '@twodft/astro-icon/components'
     container.replaceChildren()
     container.setAttribute('aria-busy', 'false')
     results = []
-    activeIndex = -1
+    activeLink = null
 
     if (hits.length === 0) {
       renderState(
@@ -329,56 +473,77 @@ import { Icon } from '@twodft/astro-icon/components'
       return
     }
 
-    hits.forEach((hit, index) => {
-      const link = document.createElement('a')
-      link.className = 'search-result'
-      link.href = hit.url
-      link.id = `search-result-${index}`
-      link.setAttribute('role', 'option')
-      link.setAttribute('aria-selected', 'false')
-      link.dataset.searchResult = 'true'
-      link.dataset.searchIndex = String(index)
+    const groups = groupHitsByPage(hits)
+    let resultIndex = 0
+
+    groups.forEach((group, groupIndex) => {
+      const groupEl = document.createElement('div')
+      groupEl.className = 'search-group'
+      groupEl.dataset.searchGroup = 'true'
+      groupEl.setAttribute('role', 'group')
       if (!prefersReducedMotion()) {
-        link.style.animationDelay = `${Math.min(index, 6) * 18}ms`
+        groupEl.style.animationDelay = `${Math.min(groupIndex, 5) * 28}ms`
       }
 
-      const title = document.createElement('span')
-      title.className = 'search-result-title'
-      appendHighlighted(title, hit.title, query, engine)
-      link.append(title)
+      const titleId = `search-group-title-${groupIndex}`
+      groupEl.setAttribute('aria-labelledby', titleId)
 
-      if (hit.section && hit.section !== hit.title) {
-        const section = document.createElement('span')
-        section.className = 'search-result-section'
-        appendHighlighted(section, hit.section, query, engine)
-        link.append(section)
+      const header = document.createElement('div')
+      header.className = 'search-group-header'
+
+      const titleLink = document.createElement('a')
+      titleLink.className = 'search-group-title'
+      titleLink.id = titleId
+      titleLink.href = group.url
+      titleLink.dataset.searchPage = 'true'
+      appendHighlighted(titleLink, group.title, query, engine)
+      header.append(titleLink)
+
+      if (group.hits.length > 1) {
+        const count = document.createElement('span')
+        count.className = 'search-group-count'
+        count.textContent = `${group.hits.length} matches`
+        header.append(count)
+      }
+      groupEl.append(header)
+
+      const items = document.createElement('div')
+      items.className = 'search-group-items'
+      groupEl.append(items)
+
+      group.hits.forEach((hit, matchIndex) => {
+        const link = createResultLink(hit, resultIndex, group.title, query, engine)
+        const isExtra = matchIndex >= VISIBLE_MATCHES_PER_GROUP
+        if (isExtra) {
+          link.hidden = true
+          link.dataset.searchExtra = 'true'
+        }
+        items.append(link)
+        results.push({ hit, link })
+        resultIndex++
+      })
+
+      const hiddenCount = group.hits.length - VISIBLE_MATCHES_PER_GROUP
+      if (hiddenCount > 0) {
+        const toggle = document.createElement('button')
+        toggle.type = 'button'
+        toggle.className = 'search-group-toggle'
+        toggle.dataset.searchToggle = 'true'
+        toggle.setAttribute('aria-expanded', 'false')
+        const label = document.createElement('span')
+        label.className = 'search-group-toggle-label'
+        label.textContent = `Show ${hiddenCount} more match${hiddenCount === 1 ? '' : 'es'}`
+        toggle.append(label)
+        items.append(toggle)
       }
 
-      const breadcrumbParts = hit.breadcrumb?.filter(Boolean) ?? []
-      if (breadcrumbParts.length > 0) {
-        const breadcrumb = document.createElement('span')
-        breadcrumb.className = 'search-result-breadcrumb'
-        breadcrumb.textContent = breadcrumbParts.join(' › ')
-        link.append(breadcrumb)
-      }
-
-      if (hit.snippet) {
-        const snippet = document.createElement('span')
-        snippet.className = 'search-result-snippet'
-        appendHighlighted(snippet, hit.snippet, query, engine)
-        link.append(snippet)
-      }
-
-      container.append(link)
-      results.push({ hit, link })
+      container.append(groupEl)
     })
 
     setResultsExpanded(true)
-    setActive(0)
+    setActiveLink(results[0]?.link ?? null)
     setStatus(
-      hits.length >= MAX_RESULTS
-        ? `Top ${MAX_RESULTS} results`
-        : `${hits.length} result${hits.length === 1 ? '' : 's'}`,
+      `${groups.length} page${groups.length === 1 ? '' : 's'} · ${hits.length} match${hits.length === 1 ? '' : 'es'}`,
     )
   }
 
@@ -546,7 +711,13 @@ import { Icon } from '@twodft/astro-icon/components'
       return
     }
 
-    if (target.closest('[data-search-result]')) {
+    const toggle = target.closest<HTMLButtonElement>('[data-search-toggle]')
+    if (toggle) {
+      toggleGroup(toggle)
+      return
+    }
+
+    if (target.closest('[data-search-result], [data-search-page]')) {
       // Let the anchor's click reach Astro's ClientRouter; just dismiss the
       // dialog synchronously so the page transition starts cleanly.
       closeDialog(false, true)
@@ -594,10 +765,9 @@ import { Icon } from '@twodft/astro-icon/components'
       if (!isOpen) return
       const target = event.target
       if (!(target instanceof Element)) return
-      const link = target.closest<HTMLElement>('[data-search-result]')
-      if (!link) return
-      const index = Number(link.dataset.searchIndex)
-      if (Number.isInteger(index) && index !== activeIndex) setActive(index)
+      const link = target.closest<HTMLAnchorElement>('[data-search-result]')
+      if (!link || link.hidden) return
+      if (link !== activeLink) setActiveLink(link)
     },
     { passive: true },
   )
@@ -656,16 +826,16 @@ import { Icon } from '@twodft/astro-icon/components'
     if (event.isComposing) return
 
     if (event.key === 'ArrowDown') {
-      if (results.length === 0) return
+      if (getVisibleResultLinks().length === 0) return
       event.preventDefault()
-      setActive(activeIndex + 1)
+      moveActive(1)
     } else if (event.key === 'ArrowUp') {
-      if (results.length === 0) return
+      if (getVisibleResultLinks().length === 0) return
       event.preventDefault()
-      setActive(activeIndex <= 0 ? results.length - 1 : activeIndex - 1)
-    } else if (event.key === 'Enter' && activeIndex >= 0 && results.length > 0) {
+      moveActive(-1)
+    } else if (event.key === 'Enter' && activeLink) {
       event.preventDefault()
-      results[activeIndex].link.click()
+      activeLink.click()
     }
   })
 
@@ -682,7 +852,7 @@ import { Icon } from '@twodft/astro-icon/components'
     activeController = null
     searchToken++
     results = []
-    activeIndex = -1
+    activeLink = null
     previousFocus = null
     document.documentElement.classList.remove('search-open')
     const dialog = getDialog()

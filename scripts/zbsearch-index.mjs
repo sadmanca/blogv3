@@ -14,7 +14,8 @@ const PAYLOAD_PATH = path.join(PUBLIC_DIR, 'zbsearch-index.json')
 const BASE_URL = '/zbsearch-static/'
 
 function parseFrontmatter(source) {
-  const match = source.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/)
+  const normalized = source.replace(/^\uFEFF/, '').trimStart()
+  const match = normalized.match(/^---\s*\r?\n([\s\S]*?)\r?\n---/)
   if (!match) return {}
   try {
     return parseYaml(match[1]) ?? {}
