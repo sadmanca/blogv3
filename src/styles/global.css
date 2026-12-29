@@ -287,16 +287,36 @@ html[data-astro-transition] #site-header {
   }
 }
 
+/* Starting a navigation fades everything except the navbar out immediately,
+   while the next page is being fetched. Keep in sync with PAGE_FADE_OUT_MS
+   in src/scripts/view-transitions.ts. */
+@keyframes page-leave {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.page-is-leaving #page-content,
+  html.page-is-leaving #toc-slot,
+  html.page-is-leaving #banner,
+  html.page-is-leaving footer {
+    animation: page-leave 400ms cubic-bezier(0.4, 0, 1, 1) both;
+  }
+}
+
 ::view-transition-group(root) {
   animation: none;
 }
 
+/* The old content has already faded out live on click; this mainly clears the
+   progress bar/shell snapshot. The new page then fades in once it's ready. */
 ::view-transition-old(root) {
   animation: 200ms cubic-bezier(0.4, 0, 1, 1) both page-fade-out;
 }
 
 ::view-transition-new(root) {
-  animation: 250ms cubic-bezier(0, 0, 0.2, 1) 200ms both page-fade-in;
+  animation: 600ms cubic-bezier(0, 0, 0.2, 1) both page-fade-in;
 }
 
 @media (prefers-reduced-motion: reduce) {

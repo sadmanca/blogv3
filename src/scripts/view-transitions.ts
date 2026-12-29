@@ -29,6 +29,52 @@ const INITIAL_VALUE = 0.25
 const TRICKLE_VALUE = 0.03
 const TRICKLE_INTERVAL = 150
 
+// Keep in sync with the `page-leave` animation duration in global.css.
+const PAGE_FADE_OUT_MS = 400
+
+function prefersReducedMotion() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * Resolves once the immediate fade-out of the current page content has
+ * finished. Called after adding `page-is-leaving` on navigation start; the
+ * loader is held until this settles so fast (e.g. prefetched) navigations
+ * still get a complete fade-out before the new page fades in.
+ */
+function waitForPageFadeOut() {
+  if (prefersReducedMotion()) return Promise.resolve()
+
+  const content = document.getElementById('page-content')
+  if (!content) return Promise.resolve()
+
+  // A previous navigation may already have finished fading the page out.
+  if (parseFloat(window.getComputedStyle(content).opacity) <= 0.01) {
+    return Promise.resolve()
+  }
+
+  return new Promise<void>((resolve) => {
+    let settled = false
+
+    const finish = () => {
+      if (settled) return
+      settled = true
+      content.removeEventListener('animationend', onEnd)
+      resolve()
+    }
+
+    const onEnd = (event: AnimationEvent) => {
+      if (event.target === content && event.animationName === 'page-leave') {
+        finish()
+      }
+    }
+
+    content.addEventListener('animationend', onEnd)
+    // Fallback in case animationend never fires.
+    window.setTimeout(finish, PAGE_FADE_OUT_MS + 80)
+  })
+}
+
 let progress = 0
 let trickleTimer: number | undefined
 
@@ -89,15 +135,31 @@ function completeProgress() {
 }
 
 document.addEventListener('astro:before-preparation', (event) => {
+  // Fade the non-navbar content out immediately on click while the next page
+  // is fetched (the CSS animation is keyed off this class).
+  document.documentElement.classList.add('page-is-leaving')
+
   startProgress()
+
+  const defaultLoader = event.loader
+  const fadeDone = waitForPageFadeOut()
+  event.loader = async () => {
+    await Promise.all([defaultLoader(), fadeDone])
+  }
+
   // If another navigation interrupts this one, hide instead of leaving the
-  // bar stuck at its current progress.
+  // bar stuck at its current progress. The leaving class stays on so a quick
+  // second navigation continues the already-started fade-out seamlessly.
   event.signal.addEventListener('abort', hideProgress, { once: true })
 })
 
 document.addEventListener('astro:after-preparation', completeProgress)
-document.addEventListener('astro:before-swap', stopTrickle)
+document.addEventListener('astro:before-swap', () => {
+  stopTrickle()
+  document.documentElement.classList.remove('page-is-leaving')
+})
 document.addEventListener('astro:page-load', () => {
   stopTrickle()
   progress = 0
+  document.documentElement.classList.remove('page-is-leaving')
 })
