@@ -106,8 +106,10 @@ function formatDate(dateString: any) {
 }
 
 function shouldSkipOptimization(imageUrl: string) {
-  // Some legacy cover URLs redirect and fail Astro remote image optimization.
-  return imageUrl.includes('pressablecdn.com')
+  // Local covers (e.g. the Goodreads snapshot) are already optimized webp files
+  // served from public/, and some legacy remote URLs redirect and fail Astro's
+  // remote image optimization.
+  return imageUrl.startsWith('/') || imageUrl.includes('pressablecdn.com')
 }
 ---
 

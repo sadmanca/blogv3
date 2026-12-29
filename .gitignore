@@ -13,3 +13,4 @@ teaser.pptx
 ~$teaser.pptx
 .wrangler/
 .cache/
+.agent-resource-policy.json

@@ -1,28 +1,95 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { glob } from 'astro/loaders'
+import type { Loader, LoaderContext } from 'astro/loaders'
 import { defineCollection } from 'astro:content'
 import { RateLimiter } from 'limiter'
 import { goodreadsLoader } from 'astro-loader-goodreads';
 import { z } from 'astro/zod'
 import { getCachedData, isDevCommand } from './lib/cache/api-cache';
+import { getTraktAccessToken } from '../scripts/lib/trakt-auth.mjs';
+
+/**
+ * Goodreads retired its RSS feeds in October 2026, so the URLs used by
+ * `goodreadsLoader` now return 404. The live site's last good Goodreads data
+ * was captured into `src/data/goodreads-snapshot.json` (covers live in
+ * `public/goodreads-covers/`) so builds keep working. The RSS loader is still
+ * tried first, so if Goodreads restores the feeds the snapshot is ignored.
+ */
+type GoodreadsSnapshotEntry = Record<string, unknown> & { id: string }
+
+function readGoodreadsSnapshot(): {
+  capturedAt: string
+  books: GoodreadsSnapshotEntry[]
+  updates: GoodreadsSnapshotEntry[]
+} {
+  const snapshotPath = path.resolve('src/data/goodreads-snapshot.json')
+  return JSON.parse(fs.readFileSync(snapshotPath, 'utf-8'))
+}
+
+async function loadSnapshotEntries(context: LoaderContext, entries: GoodreadsSnapshotEntry[]) {
+  context.store.clear()
+  for (const entry of entries) {
+    const parsedData = await context.parseData({ id: entry.id, data: entry })
+    context.store.set({ id: entry.id, data: parsedData })
+  }
+  context.generateDigest(JSON.stringify(entries))
+  context.meta.set('lastFetchTime', new Date().toISOString())
+}
+
+function withGoodreadsSnapshot(
+  base: Loader,
+  snapshotKey: 'books' | 'updates',
+  label: string,
+): Loader {
+  return {
+    ...base,
+    async load(context) {
+      try {
+        await base.load(context)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        const snapshot = readGoodreadsSnapshot()
+        const entries = snapshot[snapshotKey]
+        context.logger.warn(
+          `[content] ${label}: Goodreads fetch failed (${message}); using local snapshot captured ${snapshot.capturedAt} (${entries.length} entries).`,
+        )
+        await loadSnapshotEntries(context, entries)
+      }
+    },
+  }
+}
 
 const goodreads_read_books = defineCollection({
-  loader: goodreadsLoader({
-    url: "https://www.goodreads.com/review/list_rss/152185079-sadman-hossain?shelf=read", 
-    refreshIntervalDays: 1,
-  })
+  loader: withGoodreadsSnapshot(
+    goodreadsLoader({
+      url: "https://www.goodreads.com/review/list_rss/152185079-sadman-hossain?shelf=read", 
+      refreshIntervalDays: 1,
+    }),
+    'books',
+    'goodreads_read_books',
+  ),
 });
 
 const goodreads_user_updates = defineCollection({
-  loader: goodreadsLoader({
-    url: "https://www.goodreads.com/user/show/152185079-sadman-hossain",
-    refreshIntervalDays: 1,
-  })
+  loader: withGoodreadsSnapshot(
+    goodreadsLoader({
+      url: "https://www.goodreads.com/user/show/152185079-sadman-hossain",
+      refreshIntervalDays: 1,
+    }),
+    'updates',
+    'goodreads_user_updates',
+  ),
 });
 
 
 const TRAKT_WATCHED_URL = `https://api.trakt.tv/users/sadmanca/watched`
 const TRAKT_RATINGS_URL = `https://api.trakt.tv/users/sadmanca/ratings`
 const TRAKT_CLIENT_ID = import.meta.env.TRAKT_CLIENT_ID || process.env.TRAKT_CLIENT_ID;
+const TRAKT_REDIRECT_URI = import.meta.env.TRAKT_REDIRECT_URI || process.env.TRAKT_REDIRECT_URI;
+const TRAKT_CLIENT_SECRET = import.meta.env.TRAKT_CLIENT_SECRET || process.env.TRAKT_CLIENT_SECRET || undefined;
+const TRAKT_KV_NAMESPACE_ID = import.meta.env.TRAKT_KV_NAMESPACE_ID || process.env.TRAKT_KV_NAMESPACE_ID || undefined;
+const TRAKT_KV_NAMESPACE_TITLE = import.meta.env.TRAKT_KV_NAMESPACE_TITLE || process.env.TRAKT_KV_NAMESPACE_TITLE || undefined;
 const TMDB_API_KEY = import.meta.env.TMDB_API_KEY || process.env.TMDB_API_KEY;
 
 const limiter_trakt = new RateLimiter({ tokensPerInterval: 1, interval: 'second' })
@@ -67,24 +134,29 @@ async function fetchWithRetry(url: string, type: string, options = {}) {
   );
 }
 
-const TRAKT_HEADERS = () => ({
+const TRAKT_HEADERS = (accessToken: string) => ({
   'Content-Type': 'application/json',
   'trakt-api-version': '2',
   'trakt-api-key': TRAKT_CLIENT_ID,
+  // Since Dec 2026 Trakt caps tokenless reads of a user's profile lists to the
+  // newest 25 items (X-Visitor-Depth: 25). A valid user OAuth token is required
+  // to fetch the full watched/ratings history.
+  'Authorization': `Bearer ${accessToken}`,
   'User-Agent': 'blogv3/1.0.0',
 });
 
 /**
- * Trakt paginates the `watched` endpoints (440 movies arrive 100 at a time by
- * default), so a single request silently truncates the collection. 250 is the
- * documented maximum page size; X-Pagination-Page-Count tells us the rest.
- * The `ratings` endpoints send no pagination headers and come back whole,
- * where this harmlessly reads a page count of 1.
+ * Trakt paginates the `watched` endpoints, so a single request silently
+ * truncates the collection. 250 is the documented maximum page size;
+ * X-Pagination-Page-Count tells us the rest. The `ratings` endpoints include
+ * pagination headers too, where this harmlessly reads a page count of 1.
  */
-async function fetchTraktAll(url: string) {
+async function fetchTraktAll(url: string, accessToken: string) {
   const paged = (page: number) => `${url}?limit=250&page=${page}`;
 
-  const first = await fetchWithRetry(paged(1), 'trakt', { headers: TRAKT_HEADERS() });
+  const first = await fetchWithRetry(paged(1), 'trakt', {
+    headers: TRAKT_HEADERS(accessToken),
+  });
   const items = await first.json();
 
   const pageCount = Number(first.headers.get('x-pagination-page-count') ?? 1);
@@ -93,7 +165,9 @@ async function fetchTraktAll(url: string) {
   }
 
   for (let page = 2; page <= pageCount; page += 1) {
-    const response = await fetchWithRetry(paged(page), 'trakt', { headers: TRAKT_HEADERS() });
+    const response = await fetchWithRetry(paged(page), 'trakt', {
+      headers: TRAKT_HEADERS(accessToken),
+    });
     items.push(...(await response.json()));
   }
 
@@ -131,16 +205,24 @@ function createTraktCollection({
     }),
     loader: async () => {
       try {
-        if (!TRAKT_CLIENT_ID || !TMDB_API_KEY) {
-          throw new Error('missing TRAKT_CLIENT_ID or TMDB_API_KEY');
+        if (!TRAKT_CLIENT_ID || !TRAKT_REDIRECT_URI || !TMDB_API_KEY) {
+          throw new Error('missing TRAKT_CLIENT_ID, TRAKT_REDIRECT_URI or TMDB_API_KEY');
         }
 
+        const accessToken = await getTraktAccessToken({
+          clientId: TRAKT_CLIENT_ID,
+          clientSecret: TRAKT_CLIENT_SECRET,
+          redirectUri: TRAKT_REDIRECT_URI,
+          namespaceId: TRAKT_KV_NAMESPACE_ID,
+          namespaceTitle: TRAKT_KV_NAMESPACE_TITLE,
+        });
+
         const watchedData = await getCachedData(`${altType}_watched`, () =>
-          fetchTraktAll(`${TRAKT_WATCHED_URL}/${altType}`),
+          fetchTraktAll(`${TRAKT_WATCHED_URL}/${altType}`, accessToken),
         );
 
         const ratingsData = await getCachedData(`${altType}_ratings`, () =>
-          fetchTraktAll(`${TRAKT_RATINGS_URL}/${altType}`),
+          fetchTraktAll(`${TRAKT_RATINGS_URL}/${altType}`, accessToken),
         );
 
         const ratings = ratingsData.reduce(
