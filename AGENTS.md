@@ -72,7 +72,7 @@ Token state lives in **Cloudflare KV**, not in git and not only on one machine:
   2. Copy `.env.example` → `.env`; fill `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI` (exact Redirect URI from https://app.trakt.tv/settings/apps; required by Trakt's refresh endpoint), and optional `TRAKT_CLIENT_SECRET`. Never commit `.env`.
   3. `wrangler login` (or set `CLOUDFLARE_API_TOKEN` with Workers KV Storage edit + `CLOUDFLARE_ACCOUNT_ID`).
   4. `astro build` / `astro check` — automatically reads/refreshes the Trakt token from KV. If KV has no token yet, run `npm run trakt:login` once.
-- Cloudflare Workers Builds / CI: set `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` as build env/secrets. Do **not** put `TRAKT_ACCESS_TOKEN`/`TRAKT_REFRESH_TOKEN` in env — KV is the single source of truth and is shared across machines/CI.
+- Cloudflare Workers Builds / CI: the production build environment already has `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI=https://sadman.ca/callback`, and `TRAKT_KV_NAMESPACE_ID` configured (see Workers Builds section below). Do **not** put `TRAKT_ACCESS_TOKEN`/`TRAKT_REFRESH_TOKEN` in env — KV is the single source of truth and is shared across machines/CI.
 - `TRAKT_KV_NAMESPACE_ID` / `TRAKT_KV_NAMESPACE_TITLE` are optional overrides; if the id is omitted, the helper discovers the namespace by title via `wrangler kv namespace list`.
 - Trakt app prerequisites (as of Dec 2026):
   - Link a verified GitHub account to the developer profile at https://developer.trakt.tv/apps — required for creating apps now and for **all** existing apps from **Jan 1, 2027** (otherwise apps become unapproved and logins fail).
@@ -82,3 +82,18 @@ Token state lives in **Cloudflare KV**, not in git and not only on one machine:
   - Free accounts can connect a limited number of Community Apps (**2** as of Sep 18, 2026). Check https://app.trakt.tv/settings/apps → Connected Apps; authorizing this app via device login consumes one connection slot (Stremio Scrobbling etc. count too). Revoke unused connections if needed, keeping in mind reconnecting counts as a new authorization.
   - The site's current `TRAKT_CLIENT_ID` still passes API + device-code checks, so verify whether it is already in My Apps before creating another app.
 - Troubleshooting `astro check`: if it crashes with `[vite] *** std::terminate() called with no exception` / `The Workers runtime failed to start`, delete the gitignored `.wrangler/` directory (stale local miniflare/workerd state from another Wrangler version) and rerun. `astro build` does not hit this path.
+
+## Workers Builds (auto-deploy on push to `main`)
+
+Cloudflare Workers Builds is connected to GitHub repo `sadmanca/blogv3`; pushing to `main` triggers a production build + deploy automatically.
+
+- Build config is identified by the Worker tag **`b4d91792bf8a4d578d2eb1cbcaee6450`** (shown as `blogv3` in the dashboard). `cf builds workers get blogv3` 404s — always use the tag.
+- Production settings: branch `main`, root `/`, build command `bun run build` (`astro check && astro build`), deploy command `npx wrangler deploy`, build caching enabled.
+- Build env vars configured: `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI=https://sadman.ca/callback`, `TRAKT_KV_NAMESPACE_ID=dea50d8b767f45db819c1cde8f2526db` (`GOODREADS_URL` is legacy/unused). No extra `CLOUDFLARE_API_TOKEN` is needed: Workers Builds' auto-generated build token includes **Workers KV Storage (edit)**, so the Trakt helper's `wrangler kv key get/put --remote` works inside the build (verified: retry build `29c0d321-791f-4a96-8a47-8e51120a8280` succeeded and deployed version `55a23c64-d0db-4679-b085-19bc39b13d3b`).
+- Wrangler CLI has no Workers Builds commands and its OAuth token gets a 403 from the Builds API. Use the **`cf` CLI** (`npm i -g cf`, version 1.4.0 installed; separate auth via `cf auth login`):
+  - `cf builds workers get b4d91792bf8a4d578d2eb1cbcaee6450` — inspect build settings/env vars
+  - `cf builds list --worker b4d91792bf8a4d578d2eb1cbcaee6450` — list builds
+  - `cf builds get <build-uuid>` / `cf builds logs <build-uuid>` — status and logs
+  - `cf builds retry <build-uuid> --worker b4d91792bf8a4d578d2eb1cbcaee6450` — retry a build with current settings
+  - `cf builds workers edit b4d91792bf8a4d578d2eb1cbcaee6450 --production-settings-environment-variables '{\"KEY\":{\"is_secret\":false,\"value\":\"...\"}}'` — update build env vars (in PowerShell escape inner quotes as `\"`; `null` deletes a key)
+- Verify auto-deploy via the GitHub check run **`Workers Builds: blogv3`** on the pushed commit and `wrangler deployments list` (latest 100% version). Manual fallback: `npm run deploy` or `wrangler versions deploy <version-id>@100% --yes`.
