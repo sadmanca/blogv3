@@ -72,7 +72,13 @@ const { type: _type, text, link } = Astro.props
         banner.style.paddingTop = '0';
         banner.style.paddingBottom = '0';
         banner.style.overflow = 'hidden';
+        banner.setAttribute('aria-hidden', 'true');
         localStorage.setItem('bannerClosed', 'true');
+        // Keep the persistent element in the DOM (just hidden), otherwise it
+        // would be re-inserted from the next page when it has no counterpart.
+        window.setTimeout(() => {
+          banner.style.display = 'none';
+        }, 520);
       };
 
       if (sessionStorage.getItem('bannerAnimated') !== 'true') {
@@ -93,11 +99,11 @@ const { type: _type, text, link } = Astro.props
       window.addEventListener('resize', () => {
         clearTimeout(resizeTimer);
         resizeTimer = window.setTimeout(() => {
-          if (window.innerWidth <= 768) banner.remove();
+          if (window.innerWidth <= 768) banner.style.display = 'none';
         }, 150);
       });
     } else {
-      banner.remove();
+      banner.style.display = 'none';
     }
   }
 </script>

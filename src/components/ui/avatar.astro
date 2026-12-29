@@ -15,8 +15,9 @@ const { src, alt, fallback, class: className } = Astro.props
   Plain-HTML replacement for the Radix avatar island. Radix renders the image
   only once its client-side loading state flips to 'loaded', so the SSR output
   is fallback-only and it needs hydration to ever show a face — which never
-  happens on a page reached by swup navigation. The fallback/image stack here
-  reuses the media-grid controller's .placeholder + .zoomable-image contract.
+  happens on a page reached by client-side navigation. The fallback/image stack
+  here reuses the media-grid controller's .placeholder + .zoomable-image
+  contract.
 */}
 <span
   data-slot="avatar"

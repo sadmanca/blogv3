@@ -9,6 +9,8 @@ const currentPath = url.pathname
 ---
 
 <header
+  id="site-header"
+  transition:persist
   class="sticky top-0 left-0 w-full z-50 bg-background/50 backdrop-blur-lg"
   >
   <div
@@ -23,7 +25,7 @@ const currentPath = url.pathname
       >
     </Link>
     <div class="flex items-center sm:gap-4 transition-all duration-300 ease-in-out">
-      <nav class="hidden items-center gap-4 text-sm sm:flex sm:gap-6 transition-all duration-1000 ease-in-out" data-swup-preload-all>
+      <nav class="hidden items-center gap-4 text-sm sm:flex sm:gap-6 transition-all duration-1000 ease-in-out">
         {
           NAV_LINKS.map((item) => (
             <Link

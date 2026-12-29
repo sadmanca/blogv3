@@ -2,8 +2,8 @@
  * Poster/cover grids (Trakt, Goodreads) render a placeholder behind an
  * absolutely-positioned image that fades in on load. This used to rely on an
  * inline onload attribute, which never fires for images already in the HTTP
- * cache — their load event can precede any handler. Sweeping on every page:view
- * catches those, and covers images that arrive via swup navigation.
+ * cache — their load event can precede any handler. Sweeping on every page
+ * init catches those, and covers images that arrive via client-side navigation.
  */
 const IMAGE_SELECTOR = 'img.zoomable-image'
 

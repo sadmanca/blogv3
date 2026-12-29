@@ -86,8 +86,8 @@
           initZoom();
         }
 
-        // Re-initialize zoom after swup navigation
-        document.addEventListener('swup:page:view', initZoom);
+        // Re-initialize zoom after View Transitions navigation
+        document.addEventListener('astro:page-load', initZoom);
       }
     })();
   </script>

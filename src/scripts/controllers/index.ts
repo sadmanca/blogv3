@@ -12,11 +12,11 @@ export type Controller = {
 }
 
 /**
- * Controllers live here — outside the swup containers — rather than in a
- * <script> inside the component they drive. Astro emits component scripts in
- * place, and swup replaces container contents by cloning parsed nodes, whose
- * script elements never execute. A controller defined next to its markup is
- * therefore dead on any page reached by client-side navigation.
+ * Controllers live here — outside the component markup — rather than in a
+ * <script> inside the component they drive. Astro's ClientRouter executes
+ * scripts from the new page only once (identical scripts are skipped), so a
+ * script defined next to its markup would not run on every client-side
+ * navigation.
  *
  * Each init() re-queries its own DOM and bails when absent, so loading every
  * controller on every page is safe.

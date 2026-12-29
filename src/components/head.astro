@@ -1,5 +1,6 @@
 ---
 import { SITE } from '@/consts'
+import { ClientRouter } from 'astro:transitions'
 import Favicons from './favicons.astro'
 ---
 
@@ -14,7 +15,9 @@ import Favicons from './favicons.astro'
       document.documentElement.setAttribute('data-theme', theme)
     }
     applyTheme()
-    document.addEventListener('swup:page:view', applyTheme)
+    // Root attributes are swapped from the new document on navigation, which
+    // drops data-theme; restore it before the new page snapshot is captured.
+    document.addEventListener('astro:after-swap', applyTheme)
   </script>
   <meta charset="utf-8" />
   <meta http-equiv="X-UA-Compatible" content="IE=edge" />
@@ -23,6 +26,7 @@ import Favicons from './favicons.astro'
     content="width=device-width, initial-scale=1.0, user-scalable=yes"
   />
   <meta name="generator" content={Astro.generator} />
+  <ClientRouter />
 
   <!-- Preload critical fonts (body + headings, latin subset only) -->
   <link rel="preload" href="/fonts/BricolageGrotesque-latin.woff2" as="font" type="font/woff2" crossorigin>

@@ -72,8 +72,8 @@ const isDev = import.meta.env.DEV; // true when in development mode
         });
       }
 
-      // Track pageviews on swup navigation
-      document.addEventListener('swup:page:view', function() {
+      // Track pageviews on client-side (View Transitions) navigation
+      document.addEventListener('astro:after-swap', function() {
         if (typeof gtag !== 'undefined') {
           gtag('config', 'G-Q095PB1G6R', {
             page_path: window.location.pathname,
@@ -110,6 +110,7 @@ const isDev = import.meta.env.DEV; // true when in development mode
     <slot name="head" />
   </Head>
   <body>
+    <div id="page-progress-bar" class="page-progress-bar" aria-hidden="true"></div>
     <StarSprite />
     <div class="flex h-fit min-h-screen flex-col gap-y-1 font-sans">
       {latestPost && (
@@ -123,12 +124,12 @@ const isDev = import.meta.env.DEV; // true when in development mode
         class="sticky top-0 z-50 divide-y xl:divide-none"
       >
         <Header />
-        <div id="swup-toc-slot">
+        <div id="toc-slot">
           <slot name="subposts-navigation" />
           <slot name="table-of-contents" />
         </div>
       </div>
-      <main class="grow" id="swup">
+      <main class="grow" id="page-content">
         <div class={cn('mx-auto flex grow flex-col gap-y-6 px-4', className)}>
           <slot />
         </div>
@@ -168,11 +169,11 @@ const isDev = import.meta.env.DEV; // true when in development mode
 
       window.addEventListener('resize', hideMobileTOC);
 
-      // Re-run TOC visibility check after swup navigation
-      document.addEventListener('swup:page:view', hideMobileTOC);
+      // Re-run TOC visibility check after View Transitions navigation
+      document.addEventListener('astro:page-load', hideMobileTOC);
   </script>
   <script>
-    import '@/scripts/swup-transition'
+    import '@/scripts/view-transitions'
   </script>
   </body>
 </html>
