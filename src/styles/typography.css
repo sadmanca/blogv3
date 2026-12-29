@@ -1,5 +1,4 @@
 @reference './global.css';
-@import 'medium-zoom/dist/style.css';
 
 @layer base {
   p,
@@ -629,22 +628,13 @@ figcaption:not(.header) {
   z-index: 20;
 }
 
-.medium-zoom-overlay {
-  background: rgba(0, 0, 0, 0.5) !important;
-  z-index: 51 !important;
-  transition: background 0s;
+.zoom-image {
+  cursor: zoom-in;
+  transition:
+    opacity 200ms ease-out,
+    filter 200ms ease-out;
 }
 
-.medium-zoom-image {
-  z-index: 31 !important;
-  position: relative;
-}
-
-.medium-zoom-image--opened {
-  z-index: 52 !important;
-}
-
-.medium-zoom-image:hover:not(.medium-zoom-image--opened) {
-  background: var(--background);
-  opacity: 0.8;
+.zoom-image:hover {
+  opacity: 0.9;
 }
