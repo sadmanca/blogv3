@@ -17,8 +17,23 @@ import { pluginCollapsibleSections } from '@expressive-code/plugin-collapsible-s
 import { pluginLineNumbers } from '@expressive-code/plugin-line-numbers'
 
 import tailwindcss from '@tailwindcss/vite'
+import { generateZbsearchIndex } from './scripts/zbsearch-index.mjs'
 
 const isDevCommand = process.argv.slice(2).includes('dev')
+
+function zbsearchIndexIntegration() {
+  return {
+    name: 'zbsearch-index',
+    hooks: {
+      'astro:config:setup': async ({ logger }: { logger: { info: (message: string) => void } }) => {
+        const result = await generateZbsearchIndex()
+        logger.info(
+          `Generated ZBSearch index (${result.records} records, ${result.staticFiles} static files)`,
+        )
+      },
+    },
+  }
+}
 
 const expressiveCodePlugin = [
   rehypeExpressiveCode,
@@ -61,6 +76,7 @@ export default defineConfig({
     remotePatterns: [{ protocol: 'https' }],
   },
   integrations: [
+    zbsearchIndexIntegration(),
     mdx(),
     react(),
     sitemap(),
