@@ -629,22 +629,92 @@ figcaption:not(.header) {
   z-index: 20;
 }
 
-.medium-zoom-overlay {
-  background: rgba(0, 0, 0, 0.5) !important;
-  z-index: 51 !important;
-  transition: background 0s;
+html.medium-zoom-open {
+  overflow: hidden;
 }
 
-.medium-zoom-image {
-  z-index: 31 !important;
-  position: relative;
+.medium-zoom-overlay {
+  z-index: 100 !important;
+  background: rgb(9 9 11 / 0.76) !important;
+  background: color-mix(in oklab, black 76%, transparent) !important;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: opacity 240ms ease !important;
+}
+
+html .medium-zoom-image {
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 160ms ease !important;
 }
 
 .medium-zoom-image--opened {
-  z-index: 52 !important;
+  z-index: 101 !important;
+  border-radius: 0.75rem;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.45);
 }
 
 .medium-zoom-image:hover:not(.medium-zoom-image--opened) {
-  background: var(--background);
-  opacity: 0.8;
+  filter: brightness(0.96);
+}
+
+.medium-zoom-close {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 102;
+  display: inline-flex;
+  width: 2.5rem;
+  height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 9999px;
+  background: rgb(24 24 28 / 0.72);
+  color: rgb(255 255 255 / 0.92);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.28);
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.9);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    visibility 0s linear 180ms;
+}
+
+.medium-zoom--opened .medium-zoom-close {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+  transition:
+    opacity 180ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    visibility 0s;
+}
+
+.medium-zoom-close:hover {
+  background: rgb(42 42 48 / 0.88);
+}
+
+.medium-zoom-close:active {
+  transform: scale(0.94);
+}
+
+.medium-zoom-close:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.9);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html .medium-zoom-image,
+  .medium-zoom-overlay,
+  .medium-zoom-close {
+    transition: none !important;
+  }
 }

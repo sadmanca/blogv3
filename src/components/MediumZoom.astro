@@ -2,92 +2,155 @@
 ---
 
 <script>
-    // Import the medium-zoom library
-    import mediumZoom from 'medium-zoom';
+  import mediumZoom, { type Zoom } from 'medium-zoom'
 
-    // Use a module pattern to prevent duplicate instances
-    (function() {
-      // Track initialization state
-      let isInitialized = false;
-      let currentZoomInstances: any[] = [];
-      
-      // Main initialization function
-      function initZoom() {
-        console.log('Initializing zoom');
-        
-        // Aggressively clean up ALL previous instances
-        cleanupAllZoom();
-        
-        // Find all zoom images
-        const images = document.querySelectorAll('.zoom-image');
-        if (!images || images.length === 0) {
-          console.log('No zoom images found');
-          return;
-        }
-        
-        console.log(`Creating zoom for ${images.length} images`);
-        
-        // Create a single new instance for this page
-        try {
-          const zoom = mediumZoom(images, {
-            margin: window.innerWidth < 768 ? 0 : 20,
-            background: 'none',
-            scrollOffset: 40,
-            // container: { // Optional: custom container dimensions
-            //   width: window.innerWidth,
-            //   height: window.innerHeight,
-            //   top: 0,
-            //   bottom: 0,
-            //   left: 0,
-            //   right: 0,
-            // },
-          });
-          
-          // Add to our tracking array
-          currentZoomInstances.push(zoom);
-        } catch (e) {
-          console.error('Failed to initialize zoom:', e);
-        }
-      }
-      
-      // Thorough cleanup function
-      function cleanupAllZoom() {
-        console.log('Cleaning up ALL zoom instances');
-        
-        // Detach all tracked instances
-        currentZoomInstances.forEach(instance => {
-          try {
-            instance.detach();
-          } catch (e) {}
-        });
-        currentZoomInstances = [];
-        
-        // Remove all overlay elements
-        document.querySelectorAll('.medium-zoom-overlay').forEach(el => {
-          document.body.removeChild(el);
-        });
-        
-        // Reset all zoom images
-        document.querySelectorAll('.medium-zoom-image').forEach(img => {
-          img.classList.remove('medium-zoom-image');
-          img.removeAttribute('data-zoom-src');
-          (img as HTMLElement).style.transform = '';
-        });
-      }
-      
-      // Set up event listeners
-      if (!isInitialized) {
-        isInitialized = true;
-        
-        // Initial page load
-        if (document.readyState === "loading") {
-          document.addEventListener('DOMContentLoaded', initZoom);
-        } else {
-          initZoom();
-        }
+  const ZOOM_IMAGE_SELECTOR = 'img.zoom-image'
 
-        // Re-initialize zoom after View Transitions navigation
-        document.addEventListener('astro:page-load', initZoom);
-      }
-    })();
-  </script>
+  let zoom: Zoom | null = null
+  let closeButton: HTMLButtonElement | null = null
+  const preloadedSources = new Set<string>()
+
+  function getZoomMargin() {
+    const shortestSide = Math.min(window.innerWidth, window.innerHeight)
+    if (shortestSide < 480) return 16
+    if (window.innerWidth < 768) return 24
+    return 40
+  }
+
+  function preloadZoomSource(target: EventTarget | null) {
+    if (!(target instanceof Element)) return
+    const image = target.closest<HTMLImageElement>(ZOOM_IMAGE_SELECTOR)
+    const src = image?.dataset.zoomSrc
+    if (!src || preloadedSources.has(src)) return
+
+    preloadedSources.add(src)
+    const preload = new Image()
+    preload.decoding = 'async'
+    preload.src = src
+  }
+
+  function ensureCloseButton() {
+    if (closeButton?.isConnected) return closeButton
+
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'medium-zoom-close'
+    button.setAttribute('aria-label', 'Close image preview')
+    button.setAttribute('title', 'Close (Esc)')
+    button.innerHTML =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>'
+    button.addEventListener('click', (event) => {
+      event.preventDefault()
+      event.stopPropagation()
+      void zoom?.close()
+    })
+
+    document.body.appendChild(button)
+    closeButton = button
+    return button
+  }
+
+  function cleanupZoom() {
+    const instance = zoom
+    zoom = null
+
+    if (instance) {
+      try {
+        instance.detach()
+      } catch {}
+    }
+
+    closeButton?.remove()
+    closeButton = null
+
+    document.documentElement.classList.remove('medium-zoom-open')
+    document.body.classList.remove('medium-zoom--opened')
+
+    document
+      .querySelectorAll('.medium-zoom-overlay, .medium-zoom-image--opened')
+      .forEach((node) => node.remove())
+
+    document.querySelectorAll<HTMLElement>('.zoom-image').forEach((image) => {
+      image.classList.remove(
+        'medium-zoom-image',
+        'medium-zoom-image--opened',
+        'medium-zoom-image--hidden',
+      )
+      image.style.removeProperty('transform')
+    })
+  }
+
+  function initZoom() {
+    cleanupZoom()
+
+    const images = document.querySelectorAll<HTMLImageElement>(ZOOM_IMAGE_SELECTOR)
+    if (images.length === 0) return
+
+    try {
+      const instance = mediumZoom(images, {
+        margin: getZoomMargin(),
+        background: 'none',
+        scrollOffset: 40,
+      })
+      zoom = instance
+
+      let previousFocus: HTMLElement | null = null
+
+      instance.on('open', () => {
+        if (zoom !== instance) return
+        previousFocus =
+          document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+            ? document.activeElement
+            : null
+        document.documentElement.classList.add('medium-zoom-open')
+        ensureCloseButton()
+      })
+
+      instance.on('opened', () => {
+        if (zoom !== instance) return
+        if (document.activeElement === document.body) {
+          closeButton?.focus({ preventScroll: true })
+        }
+      })
+
+      instance.on('close', () => {
+        if (zoom !== instance) return
+        document.documentElement.classList.remove('medium-zoom-open')
+      })
+
+      instance.on('closed', () => {
+        if (zoom !== instance) return
+        document.documentElement.classList.remove('medium-zoom-open')
+        if (closeButton && document.activeElement === closeButton) {
+          closeButton.blur()
+        }
+        if (previousFocus?.isConnected) {
+          previousFocus.focus({ preventScroll: true })
+        }
+        previousFocus = null
+      })
+    } catch (error) {
+      console.error('Failed to initialize image zoom:', error)
+    }
+  }
+
+  // Warm the high-resolution source as soon as the reader shows interest in an image.
+  document.addEventListener('pointerover', (event) => preloadZoomSource(event.target), {
+    capture: true,
+    passive: true,
+  })
+  document.addEventListener('pointerdown', (event) => preloadZoomSource(event.target), {
+    capture: true,
+    passive: true,
+  })
+  document.addEventListener('focusin', (event) => preloadZoomSource(event.target), true)
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initZoom, { once: true })
+  } else {
+    initZoom()
+  }
+
+  document.addEventListener('astro:page-load', initZoom)
+  document.addEventListener('astro:before-swap', cleanupZoom)
+</script>

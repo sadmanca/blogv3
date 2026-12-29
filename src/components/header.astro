@@ -42,10 +42,11 @@ const currentPath = url.pathname
         type="button"
         id="search-open"
         data-search-open
-        class="flex items-center gap-1.5 rounded-md p-1.5 text-sm text-foreground/60 transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 cursor-pointer"
+        class="flex items-center gap-1.5 rounded-lg p-1.5 text-sm text-foreground/65 transition-colors hover:bg-tertiary/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary/40 cursor-pointer"
         title="Search (Ctrl/⌘ K)"
         aria-label="Search posts"
         aria-haspopup="dialog"
+        aria-expanded="false"
       >
         <Icon name="lucide:search" class="size-4" />
         <span class="hidden md:inline">Search</span>
