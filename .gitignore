@@ -11,6 +11,8 @@ pnpm-debug.log*
 .idea/
 teaser.pptx
 ~$teaser.pptx
+src/generated/lqip-map.json
+
 .cloudflare/
 .cache/
 .agent-resource-policy.json

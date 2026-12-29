@@ -1,0 +1,42 @@
+---
+import { Image } from 'astro:assets'
+import lqipMap from '@/generated/lqip-map.json'
+
+interface Props {
+  src: any
+  alt: string
+  class?: string
+  style?: string
+  [key: string]: any
+}
+
+const { src, alt, class: className, style, ...rest } = Astro.props
+
+let placeholder: string | undefined
+const fsPath =
+  src && typeof src === 'object' && 'fsPath' in src ? String(src.fsPath) : ''
+
+if (fsPath) {
+  const normalized = fsPath.replace(/\\/g, '/')
+  const match = Object.entries(lqipMap as Record<string, string>).find(
+    ([key]) => normalized.endsWith(`/${key}`) || normalized === key,
+  )
+  placeholder = match?.[1]
+}
+
+const classes = [className, placeholder ? 'lqip-image' : '']
+  .filter(Boolean)
+  .join(' ')
+
+const mergedStyle = placeholder
+  ? `${style ? `${style.replace(/;?\s*$/, ';')}` : ''}--lqip-image:url("${placeholder}")`
+  : style
+---
+
+<Image
+  src={src}
+  alt={alt}
+  class={classes || undefined}
+  style={mergedStyle}
+  {...rest}
+/>

@@ -1,5 +1,7 @@
-import { defineConfig } from 'astro/config'
+import { defineConfig, passthroughImageService } from 'astro/config'
 import cloudflare from '@astrojs/cloudflare'
+import { napiImageService } from '@astrojs/image-napi'
+import { generateLqipMap } from './scripts/lqip-map.mjs'
 
 import mdx from '@astrojs/mdx'
 import react from '@astrojs/react'
@@ -19,6 +21,18 @@ import { pluginLineNumbers } from '@expressive-code/plugin-line-numbers'
 import tailwindcss from '@tailwindcss/vite'
 
 const isDevCommand = process.argv.slice(2).includes('dev')
+
+function lqipIntegration() {
+  return {
+    name: 'lqip-map',
+    hooks: {
+      'astro:config:setup': async ({ logger }: { logger: { info: (message: string) => void } }) => {
+        const result = await generateLqipMap()
+        logger.info(`Generated LQIP map (${result.generated} images)`)
+      },
+    },
+  }
+}
 
 const expressiveCodePlugin = [
   rehypeExpressiveCode,
@@ -53,14 +67,22 @@ export default defineConfig({
   output: 'static',
   adapter: cloudflare({
     imageService: 'compile',
+    // The Rust (@napi-rs/image) image service needs Node during build-time
+    // prerendering; output is still static and served from Workers assets.
+    prerenderEnvironment: 'node',
   }),
   
   image: {
+    service: {
+      build: napiImageService(),
+      runtime: passthroughImageService(),
+    },
     // Enable modern image formats with fallbacks
     domains: ['sadman.ca'],
     remotePatterns: [{ protocol: 'https' }],
   },
   integrations: [
+    lqipIntegration(),
     mdx(),
     react(),
     sitemap(),

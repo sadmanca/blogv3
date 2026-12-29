@@ -5,7 +5,7 @@
  * cache — their load event can precede any handler. Sweeping on every page
  * init catches those, and covers images that arrive via client-side navigation.
  */
-const IMAGE_SELECTOR = 'img.zoomable-image'
+const IMAGE_SELECTOR = 'img.zoomable-image, img.lqip-image'
 
 const state = {
   listeners: null as AbortController | null,
