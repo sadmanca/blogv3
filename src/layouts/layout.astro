@@ -5,7 +5,7 @@ import '@/styles/typography.css'
 import Footer from '@/components/Footer.astro'
 import Head from '@/components/head.astro'
 import Header from '@/components/header.astro'
-import MediumZoom from '@/components/MediumZoom.astro'
+import ImageLightbox from '@/components/ImageLightbox.astro'
 import StarSprite from '@/components/StarSprite.astro'
 import Banner from '@/components/banner.astro'
 import { SITE } from '@/consts'
@@ -105,7 +105,6 @@ const isDev = import.meta.env.DEV; // true when in development mode
     <script src="/performance.js" defer></script>
   )}
   
-  <MediumZoom />
   <Head>
     <slot name="head" />
   </Head>
@@ -137,6 +136,7 @@ const isDev = import.meta.env.DEV; // true when in development mode
       <Footer />
       <div aria-hidden="true" class="z-20 pointer-events-none fixed inset-x-0 bottom-0 z-10 h-16 bg-gradient-to-b from-transparent to-[var(--background))] dark:bg-gradient-to-b dark:from-transparent dark:to-[var(--background))]"></div>
     </div>
+    <ImageLightbox />
     <div class="mb-4"/>
     <script>
       function hideMobileTOC() {

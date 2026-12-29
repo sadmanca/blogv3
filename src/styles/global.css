@@ -330,6 +330,299 @@ html {
   }
 }
 
+/* ── image lightbox (Ramka) ── */
+#ramka-lightbox-root {
+  position: relative;
+  z-index: 300;
+}
+
+#ramka-lightbox-root [data-ramka-portal] {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+}
+
+.ramka-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(0, 0, 0, 0.84);
+  backdrop-filter: blur(6px);
+  opacity: 1;
+  transition: opacity 220ms ease-out;
+}
+
+.ramka-backdrop[data-open] {
+  animation: ramka-backdrop-in 240ms ease-out both;
+}
+
+.ramka-backdrop[data-closed] {
+  opacity: 0;
+}
+
+@keyframes ramka-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.ramka-content {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  color: #f7f7f7;
+  opacity: 1;
+  transform: none;
+  outline: none;
+  transition:
+    opacity 220ms ease-out,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ramka-content[data-open] {
+  animation: ramka-content-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.ramka-content[data-closed] {
+  opacity: 0;
+  transform: scale(0.985);
+}
+
+@keyframes ramka-content-in {
+  from {
+    opacity: 0;
+    transform: scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.ramka-slides {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+
+.ramka-slides::-webkit-scrollbar {
+  display: none;
+}
+
+.ramka-slide {
+  box-sizing: border-box;
+  flex: 0 0 100%;
+  min-width: 100%;
+  height: 100%;
+  padding: clamp(3.5rem, 8vh, 5.5rem) clamp(3.5rem, 8vw, 6.5rem)
+    clamp(3rem, 7vh, 4.5rem);
+}
+
+.ramka-zoom {
+  cursor: zoom-in;
+}
+
+.ramka-zoom[data-zoom] {
+  cursor: grab;
+}
+
+.ramka-zoom[data-dragging] {
+  cursor: grabbing;
+}
+
+.ramka-media {
+  border-radius: 0.5rem;
+  overflow: hidden;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.5);
+}
+
+.ramka-image {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.ramka-chrome {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  pointer-events: none;
+  transition: opacity 200ms ease-out;
+}
+
+.ramka-content[data-zoomed] .ramka-chrome {
+  opacity: 0.25;
+}
+
+.ramka-counter {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+  background: rgba(20, 20, 20, 0.45);
+  backdrop-filter: blur(10px);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+}
+
+.ramka-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  pointer-events: auto;
+}
+
+.ramka-btn,
+.ramka-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 20, 20, 0.45);
+  color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease-out,
+    border-color 160ms ease-out,
+    transform 160ms ease-out,
+    opacity 160ms ease-out;
+}
+
+.ramka-btn {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+}
+
+.ramka-btn:hover,
+.ramka-nav:hover {
+  border-color: rgba(255, 255, 255, 0.26);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ramka-btn:active,
+.ramka-nav:active {
+  transform: scale(0.94);
+}
+
+.ramka-btn:focus-visible,
+.ramka-nav:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 2px;
+}
+
+.ramka-btn[data-disabled],
+.ramka-nav[data-disabled] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ramka-nav {
+  position: absolute;
+  top: 50%;
+  z-index: 5;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 9999px;
+  transform: translateY(-50%);
+}
+
+.ramka-nav:hover {
+  transform: translateY(-50%) scale(1.04);
+}
+
+.ramka-nav:active {
+  transform: translateY(-50%) scale(0.96);
+}
+
+.ramka-nav-prev {
+  left: clamp(0.5rem, 2vw, 1.5rem);
+}
+
+.ramka-nav-next {
+  right: clamp(0.5rem, 2vw, 1.5rem);
+}
+
+.ramka-caption {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 4;
+  padding: 2.75rem 1.5rem 1.1rem;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.55), transparent);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.85rem;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ramka-caption:empty {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .ramka-slide {
+    padding: 3.75rem 0.5rem 3.25rem;
+  }
+
+  .ramka-chrome {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .ramka-btn,
+  .ramka-nav {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .ramka-nav-prev {
+    left: 0.35rem;
+  }
+
+  .ramka-nav-next {
+    right: 0.35rem;
+  }
+
+  .ramka-caption {
+    padding: 2rem 0.9rem 0.8rem;
+    font-size: 0.78rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ramka-backdrop,
+  .ramka-content,
+  .ramka-btn,
+  .ramka-nav {
+    transition: none;
+    animation: none;
+  }
+}
+
 /* ── post thumbnail colours (needs to be global for view transitions) ── */
 .post-thumbnail          { background-color: var(--pt-thumb-bg); }
 .post-thumbnail-icon     { color:            var(--pt-thumb-icon); }
