@@ -327,6 +327,7 @@ import { Icon } from '@twodft/astro-icon/components'
     link.setAttribute('role', 'option')
     link.setAttribute('aria-selected', 'false')
     link.dataset.searchResult = 'true'
+    link.dataset.astroPrefetch = 'false'
 
     const heading = document.createElement('span')
     heading.className = 'search-result-heading'
@@ -496,6 +497,7 @@ import { Icon } from '@twodft/astro-icon/components'
       titleLink.id = titleId
       titleLink.href = group.url
       titleLink.dataset.searchPage = 'true'
+      titleLink.dataset.astroPrefetch = 'false'
       appendHighlighted(titleLink, group.title, query, engine)
       header.append(titleLink)
 
