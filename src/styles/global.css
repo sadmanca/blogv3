@@ -259,6 +259,176 @@ html {
   will-change: transform, opacity;
 }
 
+/* ── transition shimmer ── */
+.page-transition-shimmer {
+  --shimmer-base: color-mix(in oklab, var(--foreground) 4%, var(--background));
+  --shimmer-hi: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  position: fixed;
+  top: 76px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--background);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms ease-out,
+    visibility 0s linear 200ms;
+}
+
+.page-transition-shimmer.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 200ms ease-out,
+    visibility 0s;
+}
+
+.page-shimmer-inner {
+  display: flex;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 1.75rem 1rem 3rem;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.shimmer-block {
+  border-radius: 0.5rem;
+  background: linear-gradient(
+    90deg,
+    var(--shimmer-base) 25%,
+    var(--shimmer-hi) 37%,
+    var(--shimmer-base) 63%
+  );
+  background-size: 200% 100%;
+  animation: page-shimmer 5.5s linear infinite;
+}
+
+@keyframes page-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.shimmer-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.shimmer-breadcrumb .shimmer-block {
+  height: 0.875rem;
+  border-radius: 9999px;
+}
+
+.shimmer-breadcrumb .s-home {
+  width: 1rem;
+}
+
+.shimmer-breadcrumb .s-sep {
+  width: 0.5rem;
+  height: 0.5rem;
+  opacity: 0.6;
+}
+
+.shimmer-breadcrumb .s-crumb1 {
+  width: 4rem;
+}
+
+.shimmer-breadcrumb .s-crumb2 {
+  width: 5.5rem;
+}
+
+.shimmer-heading {
+  width: min(65%, 22rem);
+  height: 2.75rem;
+  border-radius: 0.75rem;
+}
+
+.shimmer-pills {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.shimmer-pills .shimmer-block {
+  height: 1.25rem;
+  border-radius: 9999px;
+}
+
+.shimmer-pills .s-pill1 {
+  width: 3.25rem;
+}
+
+.shimmer-pills .s-pill2 {
+  width: 4rem;
+}
+
+.shimmer-pills .s-pill3 {
+  width: 3.5rem;
+}
+
+.shimmer-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.5rem;
+}
+
+.shimmer-line {
+  height: 1rem;
+}
+
+.shimmer-line.w-100 {
+  width: 100%;
+}
+
+.shimmer-line.w-95 {
+  width: 95%;
+}
+
+.shimmer-line.w-90 {
+  width: 90%;
+}
+
+.shimmer-line.w-85 {
+  width: 85%;
+}
+
+.shimmer-line.w-70 {
+  width: 70%;
+}
+
+@media (max-width: 640px) {
+  .page-shimmer-inner {
+    padding: 1.25rem 1rem 2.5rem;
+    gap: 1rem;
+  }
+
+  .shimmer-heading {
+    width: 75%;
+    height: 2.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-block {
+    animation: none;
+  }
+
+  .page-transition-shimmer,
+  .page-transition-shimmer.is-visible {
+    transition: none;
+  }
+}
+
 /* ── view transitions ── */
 /* The top chrome (latest-post banner + navbar) stays fixed while the rest of
    the page fades out, then in. */
@@ -315,7 +485,7 @@ html {
 /* The old content has already faded out live on click; this mainly clears the
    progress bar/shell snapshot. The new page then fades in once it's ready. */
 ::view-transition-old(root) {
-  animation: 180ms cubic-bezier(0.37, 0, 0.63, 1) both page-fade-out;
+  animation: 220ms cubic-bezier(0.37, 0, 0.63, 1) both page-fade-out;
 }
 
 ::view-transition-new(root) {
