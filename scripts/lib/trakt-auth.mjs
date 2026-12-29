@@ -23,25 +23,19 @@ function stripAnsi(text) {
   return text.replace(/\u001b\[[0-9;]*m/g, '')
 }
 
-function wranglerCommand() {
-  const localWrangler = path.join(
-    PROJECT_ROOT,
-    'node_modules',
-    'wrangler',
-    'bin',
-    'wrangler.js',
-  )
-  if (fs.existsSync(localWrangler)) {
-    return { command: process.execPath, args: [localWrangler] }
+function cfCommand() {
+  const localCf = path.join(PROJECT_ROOT, 'node_modules', 'cf', 'bin', 'cf')
+  if (fs.existsSync(localCf)) {
+    return { command: process.execPath, args: [localCf] }
   }
   return {
-    command: process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler',
+    command: process.platform === 'win32' ? 'cf.cmd' : 'cf',
     args: [],
   }
 }
 
-function runWrangler(args) {
-  const { command, args: prefixArgs } = wranglerCommand()
+function runCf(args) {
+  const { command, args: prefixArgs } = cfCommand()
   return new Promise((resolve) => {
     execFile(
       command,
@@ -50,7 +44,6 @@ function runWrangler(args) {
         cwd: PROJECT_ROOT,
         env: {
           ...process.env,
-          WRANGLER_HIDE_BANNER: 'true',
           NO_COLOR: '1',
           FORCE_COLOR: '0',
         },
@@ -92,7 +85,7 @@ export function loadDotEnv(filePath = path.join(PROJECT_ROOT, '.env')) {
 
 /**
  * Resolve the KV namespace id from an explicit id, or discover it by title from
- * the Cloudflare account Wrangler is authenticated against.
+ * the Cloudflare account the Cloudflare CLI (`cf`) is authenticated against.
  */
 export async function resolveKvNamespaceId(config = {}) {
   if (config.namespaceId) return config.namespaceId
@@ -100,11 +93,11 @@ export async function resolveKvNamespaceId(config = {}) {
   const title = config.namespaceTitle || DEFAULT_KV_NAMESPACE_TITLE
   if (namespaceIdCache.has(title)) return namespaceIdCache.get(title)
 
-  const res = await runWrangler(['kv', 'namespace', 'list'])
+  const res = await runCf(['kv', 'namespaces', 'list'])
   if (!res.ok) {
     const details = stripAnsi(`${res.stderr}\n${res.stdout}`).trim().slice(0, 600)
     throw new Error(
-      `Could not list Cloudflare KV namespaces. Authenticate Wrangler first (\`wrangler login\`, or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID).\n${details}`,
+      `Could not list Cloudflare KV namespaces. Authenticate the Cloudflare CLI first (\`cf auth login\`, or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID).\n${details}`,
     )
   }
 
@@ -115,14 +108,14 @@ export async function resolveKvNamespaceId(config = {}) {
     namespaces = JSON.parse(res.stdout.slice(start, end + 1))
   } catch {
     throw new Error(
-      `Unexpected output from \`wrangler kv namespace list\`: ${stripAnsi(res.stdout).slice(0, 300)}`,
+      `Unexpected output from \`cf kv namespaces list\`: ${stripAnsi(res.stdout).slice(0, 300)}`,
     )
   }
 
   const match = namespaces.find((ns) => ns.title === title)
   if (!match) {
     throw new Error(
-      `Cloudflare KV namespace "${title}" was not found. Create it with: wrangler kv namespace create ${title}`,
+      `Cloudflare KV namespace "${title}" was not found. Create it with: cf kv namespaces create ${title}`,
     )
   }
 
@@ -132,14 +125,13 @@ export async function resolveKvNamespaceId(config = {}) {
 
 export async function readTraktTokenState(config = {}) {
   const namespaceId = await resolveKvNamespaceId(config)
-  const res = await runWrangler([
+  const res = await runCf([
     'kv',
-    'key',
+    'keys',
     'get',
     TRAKT_TOKEN_KEY,
     '--namespace-id',
     namespaceId,
-    '--remote',
     '--text',
   ])
 
@@ -171,21 +163,21 @@ export async function readTraktTokenState(config = {}) {
 
   const title = config.namespaceTitle || DEFAULT_KV_NAMESPACE_TITLE
   throw new Error(
-    `Could not read the Trakt token from Cloudflare KV namespace "${title}". Authenticate Wrangler (\`wrangler login\`, or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID) and try again.\n${details.slice(0, 600)}`,
+    `Could not read the Trakt token from Cloudflare KV namespace "${title}". Authenticate the Cloudflare CLI (\`cf auth login\`, or set CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID) and try again.\n${details.slice(0, 600)}`,
   )
 }
 
 export async function writeTraktTokenState(config, state) {
   const namespaceId = await resolveKvNamespaceId(config)
-  const res = await runWrangler([
+  const res = await runCf([
     'kv',
-    'key',
+    'keys',
     'put',
     TRAKT_TOKEN_KEY,
-    JSON.stringify(state),
     '--namespace-id',
     namespaceId,
-    '--remote',
+    '--body',
+    JSON.stringify(state),
   ])
   if (!res.ok) {
     const details = stripAnsi(`${res.stderr}\n${res.stdout}`).trim()

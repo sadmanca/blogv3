@@ -6,7 +6,7 @@ import react from '@astrojs/react'
 import sitemap from '@astrojs/sitemap'
 import icon from '@twodft/astro-icon'
 
-import { rehypeHeadingIds } from '@astrojs/markdown-remark'
+import { rehypeHeadingIds, unified } from '@astrojs/markdown-remark'
 import rehypeExpressiveCode from 'rehype-expressive-code'
 import rehypeExternalLinks from 'rehype-external-links'
 import rehypeKatex from 'rehype-katex'
@@ -48,6 +48,8 @@ const expressiveCodePlugin = [
 export default defineConfig({
   trailingSlash: 'ignore',
   site: 'https://sadman.ca',
+  // Preserve Astro v6 whitespace handling between inline elements (v7 defaults to 'jsx').
+  compressHTML: true,
   output: 'static',
   adapter: cloudflare({
     imageService: 'compile',
@@ -97,21 +99,24 @@ export default defineConfig({
   },
   markdown: {
     syntaxHighlight: false,
-    rehypePlugins: [
-      [
-        rehypeExternalLinks,
-        {
-          target: '_blank',
-          rel: ['nofollow', 'noreferrer', 'noopener'],
-          content: { type: "text", value: " ↗" }, // ⤴
-          contentProperties: { "aria-hidden": true, class: "no-select" },
-        },
+    // Astro 7 defaults to Sätteri; keep the remark/rehype ecosystem plugins on unified().
+    processor: unified({
+      remarkPlugins: [remarkMath, remarkEmoji],
+      rehypePlugins: [
+        [
+          rehypeExternalLinks,
+          {
+            target: '_blank',
+            rel: ['nofollow', 'noreferrer', 'noopener'],
+            content: { type: "text", value: " ↗" }, // ⤴
+            contentProperties: { "aria-hidden": true, class: "no-select" },
+          },
+        ],
+        rehypeHeadingIds,
+        rehypeKatex,
+        ...(isDevCommand ? [] : [expressiveCodePlugin]),
       ],
-      rehypeHeadingIds,
-      rehypeKatex,
-      ...(isDevCommand ? [] : [expressiveCodePlugin]),
-    ],
-    remarkPlugins: [remarkMath, remarkEmoji],
+    }),
   },
   redirects: {
 
