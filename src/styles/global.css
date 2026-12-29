@@ -330,6 +330,37 @@ html {
   }
 }
 
+/* ── theme toggle circular reveal ── */
+/* The top chrome is folded into the root snapshot during a theme reveal so
+   the expanding circle covers it too. */
+html.theme-reveal #site-header,
+html.theme-reveal #banner {
+  view-transition-name: none;
+}
+
+html.theme-reveal::view-transition-group(root) {
+  animation: none !important;
+}
+
+html.theme-reveal::view-transition-old(root) {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+html.theme-reveal::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-reveal 550ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
+  to {
+    clip-path: circle(var(--theme-radius, 150vmax) at var(--theme-x, 50%) var(--theme-y, 50%));
+  }
+}
+
 /* ── post thumbnail colours (needs to be global for view transitions) ── */
 .post-thumbnail          { background-color: var(--pt-thumb-bg); }
 .post-thumbnail-icon     { color:            var(--pt-thumb-icon); }

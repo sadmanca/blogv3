@@ -26,22 +26,94 @@ import { Icon } from '@twodft/astro-icon/components'
 </script>
 
 <script>
+  let revealToken = 0
+
+  function clearThemeReveal() {
+    const root = document.documentElement
+    root.classList.remove('theme-reveal', 'theme-switching')
+    root.style.removeProperty('--theme-x')
+    root.style.removeProperty('--theme-y')
+    root.style.removeProperty('--theme-radius')
+  }
+
+  function applyThemeInstant(newTheme: string) {
+    const root = document.documentElement
+    root.classList.add('theme-switching')
+    root.setAttribute('data-theme', newTheme)
+    localStorage.setItem('theme', newTheme)
+    requestAnimationFrame(() => root.classList.remove('theme-switching'))
+  }
+
   document.addEventListener('click', (event) => {
     const target = event.target
     if (!(target instanceof Element)) return
     const button = target.closest('#theme-toggle')
-    if (!button) return
+    if (!(button instanceof HTMLElement)) return
 
-    const element = document.documentElement
-    const currentTheme = element.getAttribute('data-theme')
+    const root = document.documentElement
+    const currentTheme = root.getAttribute('data-theme')
     const newTheme = currentTheme === 'dark' ? 'light' : 'dark'
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-    element.classList.add('theme-switching')
-    element.setAttribute('data-theme', newTheme)
-    localStorage.setItem('theme', newTheme)
+    if (
+      reduceMotion ||
+      typeof document.startViewTransition !== 'function'
+    ) {
+      applyThemeInstant(newTheme)
+      return
+    }
 
-    requestAnimationFrame(() => {
-      element.classList.remove('theme-switching')
-    })
+    // Keyboard activation (`detail === 0`) has no pointer coordinates; reveal
+    // from the centre of the toggle button instead.
+    const rect = button.getBoundingClientRect()
+    const clickEvent = event as MouseEvent
+    let x = clickEvent.clientX
+    let y = clickEvent.clientY
+    if (clickEvent.detail === 0 || (x === 0 && y === 0)) {
+      x = rect.left + rect.width / 2
+      y = rect.top + rect.height / 2
+    }
+
+    const radius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y),
+    )
+
+    const token = ++revealToken
+    root.style.setProperty('--theme-x', `${x}px`)
+    root.style.setProperty('--theme-y', `${y}px`)
+    root.style.setProperty('--theme-radius', `${radius}px`)
+    root.classList.add('theme-reveal')
+
+    try {
+      const transition = document.startViewTransition(() => {
+        root.classList.add('theme-switching')
+        root.setAttribute('data-theme', newTheme)
+        localStorage.setItem('theme', newTheme)
+      })
+
+      // Remove the transition-blocking helper once the new snapshot has been
+      // captured, while keeping the reveal class until the animation ends.
+      transition.ready
+        .then(() => requestAnimationFrame(() => root.classList.remove('theme-switching')))
+        .catch(() => root.classList.remove('theme-switching'))
+
+      transition.finished
+        .catch(() => {})
+        .finally(() => {
+          if (token !== revealToken) return
+          clearThemeReveal()
+        })
+    } catch {
+      clearThemeReveal()
+      applyThemeInstant(newTheme)
+    }
+  })
+
+  // A client-side navigation started mid-reveal cancels the theme View
+  // Transition; clean up our overrides before Astro captures its snapshots.
+  document.addEventListener('astro:before-preparation', () => {
+    revealToken++
+    clearThemeReveal()
   })
 </script>
