@@ -1,0 +1,91 @@
+---
+import { Icon } from '@twodft/astro-icon/components'
+import Link from '@/components/link.astro'
+import { getCombinedReadingTime } from '@/lib/data-utils'
+import { getRelatedPosts } from '@/lib/related-posts'
+import { getThumbnailColors } from '@/lib/thumbnail-colors'
+import { formatDate } from '@/lib/utils'
+
+interface Props {
+  postId: string
+  limit?: number
+}
+
+const { postId, limit = 3 } = Astro.props
+const related = await getRelatedPosts(postId, limit)
+const cards = await Promise.all(
+  related.map(async (entry) => ({
+    entry,
+    thumb: getThumbnailColors(entry.data),
+    formattedDate: formatDate(entry.data.date),
+    readTime: await getCombinedReadingTime(entry.id),
+  })),
+)
+---
+
+{
+  cards.length > 0 && (
+    <section class="col-start-2 mt-2" aria-labelledby="related-posts-heading">
+      <div class="mb-4 flex items-center gap-2.5">
+        <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-tertiary/25 bg-tertiary/10 text-tertiary">
+          <Icon name="lucide:sparkles" class="size-4" />
+        </span>
+        <div>
+          <h2
+            id="related-posts-heading"
+            class="text-xl font-extrabold leading-none tracking-tight"
+          >
+            Related posts
+          </h2>
+          <p class="mt-1 text-xs text-muted-foreground">
+            More writing you might like
+          </p>
+        </div>
+      </div>
+
+      <div class="grid gap-3 sm:grid-cols-3">
+        {cards.map(({ entry, thumb, formattedDate, readTime }) => (
+          <Link
+            href={`/blog/${entry.id}/`}
+            data-astro-prefetch="false"
+            class="group relative flex h-full flex-col gap-3 overflow-hidden rounded-xl border border-border/60 bg-background p-4 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-tertiary/35 hover:bg-secondary/40 hover:shadow-lg hover:shadow-primary/10"
+            style={`--pt-thumb-bg: ${thumb.bgLight}; --pt-thumb-bg-dark: ${thumb.bgDark}; --pt-thumb-icon: ${thumb.iconLight}; --pt-thumb-icon-dark: ${thumb.iconDark};`}
+          >
+            <span
+              class="pointer-events-none absolute inset-0 bg-gradient-to-br from-tertiary/5 via-transparent to-primary/5 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+              aria-hidden="true"
+            />
+            <div class="relative z-10 flex items-start justify-between gap-2">
+              <span class="post-thumbnail flex h-[52px] w-[66px] shrink-0 items-center justify-center rounded-xl">
+                <Icon
+                  name={entry.data.thumbnailIcon || 'lucide:file-text'}
+                  class="post-thumbnail-icon h-9 w-9"
+                  style="fill:currentColor;"
+                />
+              </span>
+              <Icon
+                name="lucide:arrow-up-right"
+                class="size-4 shrink-0 text-muted-foreground/50 transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-tertiary"
+              />
+            </div>
+
+            <div class="relative z-10 flex grow flex-col">
+              <h3 class="text-balance text-base font-bold leading-snug tracking-tight transition-colors group-hover:text-tertiary">
+                {entry.data.title}
+              </h3>
+              <p class="mt-1.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
+                {entry.data.description}
+              </p>
+            </div>
+
+            <div class="relative z-10 mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+              <span>{formattedDate}</span>
+              <span class="size-1 rounded-full bg-border" aria-hidden="true" />
+              <span>{readTime}</span>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  )
+}

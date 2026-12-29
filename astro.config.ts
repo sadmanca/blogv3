@@ -2,6 +2,7 @@ import { defineConfig, passthroughImageService } from 'astro/config'
 import cloudflare from '@astrojs/cloudflare'
 import { napiImageService } from '@astrojs/image-napi'
 import { generateLqipMap } from './scripts/lqip-map.mjs'
+import { generateRelatedPosts } from './scripts/related-posts.mjs'
 
 import mdx from '@astrojs/mdx'
 import react from '@astrojs/react'
@@ -43,6 +44,20 @@ function zbsearchIndexIntegration() {
         const result = await generateZbsearchIndex()
         logger.info(
           `Generated ZBSearch index (${result.records} records, ${result.staticFiles} static files)`,
+        )
+      },
+    },
+  }
+}
+
+function relatedPostsIntegration() {
+  return {
+    name: 'related-posts',
+    hooks: {
+      'astro:config:setup': async ({ logger }: { logger: { info: (message: string) => void } }) => {
+        const result = await generateRelatedPosts()
+        logger.info(
+          `Generated related posts (${result.posts} posts; ${result.embedded} embedded, ${result.cached} cached${result.fallback ? ', fallback' : ''})`,
         )
       },
     },
@@ -99,6 +114,7 @@ export default defineConfig({
   integrations: [
     zbsearchIndexIntegration(),
     lqipIntegration(),
+    relatedPostsIntegration(),
     mdx(),
     react(),
     sitemap(),

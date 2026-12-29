@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -121,6 +122,67 @@ export async function resolveKvNamespaceId(config = {}) {
 
   namespaceIdCache.set(title, match.id)
   return match.id
+}
+
+/** Read and parse a JSON value from the shared build-state KV namespace. */
+export async function readKvJson(key, config = {}) {
+  const namespaceId = await resolveKvNamespaceId(config)
+  const res = await runCf([
+    'kv',
+    'keys',
+    'get',
+    key,
+    '--namespace-id',
+    namespaceId,
+    '--text',
+  ])
+
+  if (res.ok) {
+    const raw = res.stdout.trim()
+    if (!raw) return null
+    try {
+      return JSON.parse(raw)
+    } catch (error) {
+      throw new Error(`Cloudflare KV key "${key}" is not valid JSON (${error.message}).`)
+    }
+  }
+
+  const details = stripAnsi(`${res.stderr}\n${res.stdout}`).trim()
+  if (/404|not found/i.test(details)) return null
+
+  const title = config.namespaceTitle || DEFAULT_KV_NAMESPACE_TITLE
+  throw new Error(
+    `Could not read key "${key}" from Cloudflare KV namespace "${title}".\n${details.slice(0, 600)}`,
+  )
+}
+
+/** Write a JSON value to the shared build-state KV namespace. */
+export async function writeKvJson(key, value, config = {}) {
+  const namespaceId = await resolveKvNamespaceId(config)
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'blogv3-kv-'))
+  const tempPath = path.join(tempDir, 'value.json')
+  try {
+    fs.writeFileSync(tempPath, JSON.stringify(value), 'utf8')
+    const res = await runCf([
+      'kv',
+      'keys',
+      'put',
+      key,
+      '--namespace-id',
+      namespaceId,
+      '--file',
+      tempPath,
+    ])
+    if (!res.ok) {
+      const details = stripAnsi(`${res.stderr}\n${res.stdout}`).trim()
+      const title = config.namespaceTitle || DEFAULT_KV_NAMESPACE_TITLE
+      throw new Error(
+        `Could not write key "${key}" to Cloudflare KV namespace "${title}".\n${details.slice(0, 600)}`,
+      )
+    }
+  } finally {
+    fs.rmSync(tempDir, { recursive: true, force: true })
+  }
 }
 
 export async function readTraktTokenState(config = {}) {

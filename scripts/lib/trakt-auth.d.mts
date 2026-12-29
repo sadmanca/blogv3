@@ -24,6 +24,8 @@ export interface TraktTokenState {
 
 export function loadDotEnv(filePath?: string): void
 export function resolveKvNamespaceId(config?: TraktKvConfig): Promise<string>
+export function readKvJson(key: string, config?: TraktKvConfig): Promise<unknown | null>
+export function writeKvJson(key: string, value: unknown, config?: TraktKvConfig): Promise<void>
 export function readTraktTokenState(
   config?: TraktKvConfig,
 ): Promise<TraktTokenState | null>
