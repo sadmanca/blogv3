@@ -146,6 +146,7 @@ export function initGuestbookPage(root: HTMLElement): Cleanup {
   let currentView: 'cards' | 'list' = readView()
   let submitting = false
   let loading = false
+  let serverOffset = 0
   let toastTimer: number | undefined
   let toastEl: HTMLElement | null = null
 
@@ -154,7 +155,7 @@ export function initGuestbookPage(root: HTMLElement): Cleanup {
   selectedInk = INKS[Math.floor(Math.random() * INKS.length)].id
 
   function resetStartTime() {
-    if (startedAtInput) startedAtInput.value = String(Date.now())
+    if (startedAtInput) startedAtInput.value = String(Math.round(Date.now() + serverOffset))
   }
   resetStartTime()
 
@@ -455,6 +456,10 @@ export function initGuestbookPage(root: HTMLElement): Cleanup {
       const payload = (await response.json()) as GuestbookPayload
       entries = Array.isArray(payload.entries) ? payload.entries : []
       if (payload.stats) stats = payload.stats
+      if (typeof payload.serverTime === 'number' && Number.isFinite(payload.serverTime)) {
+        serverOffset = payload.serverTime - Date.now()
+        resetStartTime()
+      }
       renderAll()
     } catch (error) {
       if ((error as { name?: string })?.name === 'AbortError') return

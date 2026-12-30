@@ -173,6 +173,7 @@ export async function getPublicPayload(kv: GuestbookKv): Promise<GuestbookPayloa
   return {
     entries: published.map(toPublicEntry),
     stats: computeGuestbookStats(published),
+    serverTime: Date.now(),
   }
 }
 
@@ -241,7 +242,9 @@ export function validateGuestbookSubmission(raw: unknown, now = Date.now()): Val
     return { ok: false, error: 'Please refresh the page and try again.' }
   }
   const elapsed = now - startedAt
-  if (elapsed < 1200) {
+  // Tolerate small clock skew between the visitor's device and the Worker:
+  // only very recent (or mildly future) timestamps look like instant bot posts.
+  if (elapsed > -60_000 && elapsed < 1200) {
     return { ok: false, error: 'That was fast! Take a breath, then stamp your passport again.' }
   }
   if (elapsed > 24 * 60 * 60 * 1000) {
@@ -305,6 +308,11 @@ function upsertCachedEntry(entry: GuestbookEntry) {
   rest.push(entry)
   rest.sort((a, b) => new Date(b.createdAt).valueOf() - new Date(a.createdAt).valueOf())
   entriesCache = { at: Date.now(), entries: rest }
+}
+
+/** Keep an entry visible in this isolate's short-lived list cache after a write. */
+export function rememberGuestbookEntry(entry: GuestbookEntry) {
+  upsertCachedEntry(entry)
 }
 
 export async function createGuestbookEntry(

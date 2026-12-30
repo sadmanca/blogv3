@@ -78,6 +78,7 @@ export interface GuestbookStats {
 export interface GuestbookPayload {
   entries: PublicEntry[]
   stats: GuestbookStats
+  serverTime?: number
 }
 
 export const EMBLEMS: EmblemDef[] = [

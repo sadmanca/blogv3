@@ -6,6 +6,7 @@ import {
   getClientIp,
   getPublicPayload,
   listAllEntries,
+  rememberGuestbookEntry,
   toPublicEntry,
   validateGuestbookSubmission,
   type GuestbookEnv,
@@ -91,11 +92,15 @@ export const POST: APIRoute = async ({ request }) => {
 
   try {
     const entry = await createGuestbookEntry(kv, validation.value)
-    const entries = await listAllEntries(kv)
+    const listed = await listAllEntries(kv)
+    // KV list results can lag a fresh put; make sure the signer's new entry is
+    // merged into the response stats and this isolate's short-lived cache.
+    rememberGuestbookEntry(entry)
+    const merged = listed.some((item) => item.id === entry.id) ? listed : [entry, ...listed]
     return json(
       {
         entry: toPublicEntry(entry),
-        stats: computeGuestbookStats(entries),
+        stats: computeGuestbookStats(merged),
       },
       201,
     )
