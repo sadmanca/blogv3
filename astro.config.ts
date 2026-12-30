@@ -1,4 +1,5 @@
-import { rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, passthroughImageService } from 'astro/config'
 import cloudflare from '@astrojs/cloudflare'
 import { napiImageService } from '@astrojs/image-napi'
@@ -94,6 +95,7 @@ function sadmanGptIndexIntegration() {
 }
 
 function cleanBuildOutputIntegration() {
+  let rootUrl: URL | null = null
   return {
     name: 'clean-build-output',
     hooks: {
@@ -102,8 +104,37 @@ function cleanBuildOutputIntegration() {
       // cached output looks newer. Clear the output directory at the start of every build
       // so public assets, _headers/_redirects, and generated pages are always fresh.
       'astro:config:setup': ({ command, config }: { command: string; config: { root: URL } }) => {
+        rootUrl = config.root
         if (command !== 'build') return
         rmSync(new URL('./.cloudflare/output', config.root), { recursive: true, force: true })
+      },
+      // Belt-and-braces: after every build, write _headers (public/_headers plus the
+      // adapter's immutable /_astro/* rule) straight into the output assets directory so
+      // the deployed version always carries the current CORS/cache rules even if the
+      // cached build output interferes with the normal public dir copy.
+      'astro:build:done': ({ dir, logger }: { dir: URL; logger: { info: (message: string) => void } }) => {
+        if (!rootUrl) return
+        const source = readFileSync(new URL('./public/_headers', rootUrl), 'utf8')
+          .replace(/\r\n/g, '\n')
+          .trimEnd()
+        const assetsRule = '/_astro/*\n  Cache-Control: public, max-age=31536000, immutable\n'
+        const hasAssetsRule = /(^|\n)\/_astro\/\*\s*(\n|$)/.test(source)
+        const content = `${hasAssetsRule ? '' : `${assetsRule}\n`}${source}\n`
+        const targets = [
+          new URL('./_headers', dir),
+          new URL('./.cloudflare/output/v1/workers/default/assets/_headers', rootUrl),
+        ]
+        const written = new Set<string>()
+        for (const target of targets) {
+          if (written.has(target.href)) continue
+          written.add(target.href)
+          const targetPath = fileURLToPath(target)
+          mkdirSync(fileURLToPath(new URL('.', target)), { recursive: true })
+          writeFileSync(targetPath, content)
+        }
+        logger.info(
+          `Synced _headers to build output (${Buffer.byteLength(content)} bytes, api rules: ${content.includes('/api/posts.json')})`,
+        )
       },
     },
   }
