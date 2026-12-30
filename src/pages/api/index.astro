@@ -91,9 +91,9 @@ const endpoints = [
     <p class="max-w-2xl text-muted-foreground">
       Read-only, static JSON endpoints for my blog posts, reading list, and watching history.
       No API key, no rate limit headaches. Responses are <code>GET</code>-only, support CORS
-      (<code>Access-Control-Allow-Origin: *</code>), are cached for an hour, and get
-      <code>ETag</code> / <code>Last-Modified</code> headers from Cloudflare's static asset layer
-      for conditional requests.
+      (<code>Access-Control-Allow-Origin: *</code>), are cached for an hour, and get an
+      <code>ETag</code> from Cloudflare's static asset layer so conditional
+      (<code>If-None-Match</code>) requests can return <code>304 Not Modified</code>.
     </p>
   </header>
 
