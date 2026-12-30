@@ -1,0 +1,266 @@
+---
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { PHOTOS } from '@/data/photos'
+import type { PhotoDefinition } from '@/lib/photo-types'
+import { Icon } from '@twodft/astro-icon/components'
+import '@/styles/photos.css'
+
+const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
+const PAGE_SIZE = 3
+const totalPages = Math.max(1, Math.ceil(PHOTOS.length / PAGE_SIZE))
+const indexById = new Map(PHOTOS.map((photo, index) => [photo.id, index]))
+
+type TimelineGroup = { key: string; label: string; items: PhotoDefinition[] }
+const groupMap = new Map<string, TimelineGroup>()
+for (const photo of PHOTOS) {
+  const key = photo.takenAt ? photo.takenAt.slice(0, 4) : 'hello'
+  const label = key === 'hello' ? 'Hello' : key
+  let group = groupMap.get(key)
+  if (!group) {
+    group = { key, label, items: [] }
+    groupMap.set(key, group)
+  }
+  group.items.push(photo)
+}
+const timelineGroups = [...groupMap.values()].sort((a, b) => {
+  if (a.key === 'hello') return -1
+  if (b.key === 'hello') return 1
+  return Number(b.key) - Number(a.key)
+})
+for (const group of timelineGroups) {
+  group.items.sort((a, b) => (b.takenAt ?? '').localeCompare(a.takenAt ?? ''))
+}
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Photos"
+    description="A photo gallery from Sadman's blog — capstone fairs, gym mornings, and other snapshots. Switch between a masonry grid and a timeline."
+  />
+  <Breadcrumbs items={[{ label: 'Photos', icon: 'lucide:camera' }]} />
+
+  <header class="ph-hero">
+    <span class="ph-kicker">
+      <span class="ph-kicker-dot" aria-hidden="true" />
+      Photos
+    </span>
+    <h1 class="ph-title">Photos</h1>
+    <p class="ph-desc">
+      Snapshots from the blog and life around it — capstone fairs, gym mornings,
+      and the occasional selfie. Tap any photo to open the full-screen gallery.
+    </p>
+    <div class="ph-hints" aria-label="How the photo viewer works">
+      <span><Icon name="lucide:mouse-pointer-click" class="size-3.5" /> Tap a photo to open</span>
+      <span><Icon name="lucide:chevrons-left-right" class="size-3.5" /> Swipe or ← → to browse</span>
+      <span><Icon name="lucide:zoom-in" class="size-3.5" /> Pinch, scroll or double-click to zoom</span>
+      <span><Icon name="lucide:arrow-down" class="size-3.5" /> Pull down / Esc to close</span>
+    </div>
+  </header>
+
+  <section
+    class="ph-gallery"
+    data-photos-gallery
+    data-photo-view="masonry"
+    data-photo-load="infinite"
+    data-page-size={PAGE_SIZE}
+    aria-label="Photo gallery"
+  >
+    <div class="ph-toolbar">
+      <div class="ph-controls">
+        <div class="ph-view-switch" role="group" aria-label="Gallery layout">
+          <button
+            type="button"
+            class="ph-view-btn"
+            data-photos-view-toggle="masonry"
+            aria-pressed="true"
+            title="Masonry grid"
+          >
+            <Icon name="lucide:layout-grid" class="size-3.5" />
+            Masonry
+          </button>
+          <button
+            type="button"
+            class="ph-view-btn"
+            data-photos-view-toggle="timeline"
+            aria-pressed="false"
+            title="Timeline view"
+          >
+            <Icon name="lucide:history" class="size-3.5" />
+            Timeline
+          </button>
+        </div>
+        <div class="ph-view-switch" role="group" aria-label="Loading style">
+          <button
+            type="button"
+            class="ph-view-btn"
+            data-photos-load-toggle="infinite"
+            aria-pressed="true"
+            title="Load photos as you scroll"
+          >
+            <Icon name="lucide:infinity" class="size-3.5" />
+            Infinite
+          </button>
+          <button
+            type="button"
+            class="ph-view-btn"
+            data-photos-load-toggle="pages"
+            aria-pressed="false"
+            title="Browse page by page"
+          >
+            <Icon name="lucide:layers" class="size-3.5" />
+            Pages
+          </button>
+        </div>
+      </div>
+      <span class="ph-toolbar-note">{PHOTOS.length} photos</span>
+    </div>
+
+    <div class="ph-view ph-view-masonry">
+      <div class="ph-masonry" data-photos-masonry>
+        {
+          PHOTOS.map((photo, index) => (
+            <a
+              class="ph-tile"
+              href={`/photos/?p=${photo.id}`}
+              data-photo-open={photo.id}
+              data-photo-index={index}
+              data-photo-width={photo.width}
+              data-photo-height={photo.height}
+              data-astro-prefetch="false"
+              aria-label={`Open photo: ${photo.caption}`}
+              style={`aspect-ratio: ${photo.width} / ${photo.height}`}
+            >
+              <img
+                src={photo.src}
+                alt={photo.alt}
+                width={photo.width}
+                height={photo.height}
+                loading={index < 4 ? 'eager' : 'lazy'}
+                decoding="async"
+                draggable={false}
+              />
+              <span class="ph-tile-badge" aria-hidden="true">
+                <Icon name="lucide:maximize-2" class="size-3.5" />
+              </span>
+              <span class="ph-tile-overlay">
+                <span class="ph-tile-caption">{photo.caption}</span>
+                {(photo.location || photo.date) && (
+                  <span class="ph-tile-meta">
+                    {[photo.location, photo.date].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+              </span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="ph-view ph-view-timeline">
+      <div class="ph-timeline">
+        {
+          timelineGroups.map((group) => (
+            <section
+              class="ph-tl-group"
+              data-photo-group
+              aria-labelledby={`ph-tl-${group.key}`}
+            >
+              <h2 class="ph-tl-year" id={`ph-tl-${group.key}`}>
+                {group.label}
+              </h2>
+              <div class="ph-tl-items">
+                {group.items.map((photo) => (
+                  <article
+                    class="ph-tl-item"
+                    data-photo-index={indexById.get(photo.id)}
+                  >
+                    <a
+                      class="ph-tl-media"
+                      href={`/photos/?p=${photo.id}`}
+                      data-photo-open={photo.id}
+                      data-astro-prefetch="false"
+                      aria-label={`Open photo: ${photo.caption}`}
+                    >
+                      <img
+                        src={photo.src}
+                        alt={photo.alt}
+                        width={photo.width}
+                        height={photo.height}
+                        loading="lazy"
+                        decoding="async"
+                        draggable={false}
+                        style={`aspect-ratio: ${photo.width} / ${photo.height}`}
+                      />
+                      <span class="ph-tile-badge" aria-hidden="true">
+                        <Icon name="lucide:maximize-2" class="size-3.5" />
+                      </span>
+                    </a>
+                    <div class="ph-tl-body">
+                      {(photo.date || photo.location) && (
+                        <div class="ph-tl-meta">
+                          {photo.date && <span class="ph-tl-date">{photo.date}</span>}
+                          {photo.location && <span class="ph-tl-place">{photo.location}</span>}
+                        </div>
+                      )}
+                      <p class="ph-tl-caption">{photo.caption}</p>
+                      {photo.credit && <p class="ph-tl-credit">{photo.credit}</p>}
+                      {photo.href && (
+                        <a class="ph-tl-link" href={photo.href} data-astro-prefetch="false">
+                          {photo.linkLabel ?? 'Read the post'}
+                          <span aria-hidden="true">→</span>
+                        </a>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="ph-load-area" data-photos-load-area>
+      <button type="button" class="ph-load-btn" data-photos-more>
+        <Icon name="lucide:plus" class="size-4" />
+        Load more photos
+      </button>
+      <span class="ph-status" data-photos-status aria-live="polite"></span>
+    </div>
+    <div class="ph-sentinel" data-photos-sentinel aria-hidden="true"></div>
+
+    <nav class="ph-pagination" data-photos-pagination aria-label="Photo pages">
+      <button type="button" class="ph-page-btn" data-photos-prev aria-label="Previous page">
+        <Icon name="lucide:chevron-left" class="size-4" />
+      </button>
+      <div class="ph-page-numbers">
+        {
+          Array.from({ length: totalPages }, (_, index) => (
+            <button
+              type="button"
+              class="ph-page-num"
+              data-photos-page={index + 1}
+              aria-label={`Page ${index + 1}`}
+            >
+              {index + 1}
+            </button>
+          ))
+        }
+      </div>
+      <button type="button" class="ph-page-btn" data-photos-next aria-label="Next page">
+        <Icon name="lucide:chevron-right" class="size-4" />
+      </button>
+      <span class="ph-page-label" data-photos-page-label aria-live="polite"></span>
+    </nav>
+
+    <p class="ph-footnote">
+      Photos from the blog — some appear in the <a href="/stories/">stories</a> too.
+      More will be added as they’re taken.
+    </p>
+  </section>
+
+  <script type="application/json" id="photos-data" set:html={safeJson(PHOTOS)} />
+</Layout>

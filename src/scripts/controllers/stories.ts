@@ -128,12 +128,15 @@ export function init() {
       return
     }
     if (token !== generation || signal.aborted) return
-    markSeen(storyId)
-    syncStoriesUrl(storyId)
     mod.openStoriesViewer(
       storyId,
       stories,
       {
+        // Fires on open and whenever a swipe/arrow switches to another story.
+        onOpenStory: (id) => {
+          markSeen(id)
+          syncStoriesUrl(id)
+        },
         onCloseStory: () => syncStoriesUrl(null),
       },
       trigger,

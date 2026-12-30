@@ -133,10 +133,18 @@
   justify-content: center;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   border-radius: 50%;
   border: 2.5px solid var(--background);
   background: var(--st-tile-bg, var(--muted));
   color: var(--st-tile-icon, var(--foreground));
+}
+.st-ring-avatar img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
 :root[data-theme='dark'] .st-ring-avatar {
   background: var(--st-tile-bg-dark, var(--muted));
@@ -240,6 +248,23 @@
   background: color-mix(in oklab, var(--foreground) 2%, var(--background));
   font-size: 11px;
   color: var(--muted-foreground);
+}
+.st-page-crosslink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.st-page-crosslink a {
+  font-weight: 600;
+  color: var(--tertiary);
+  text-decoration: none;
+}
+.st-page-crosslink a:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .st-highlights {
   display: flex;
@@ -475,6 +500,13 @@
   overflow: clip;
   background: #070812;
   touch-action: pan-y;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.st-frame.is-dragging {
+  cursor: grabbing;
 }
 @media (min-width: 768px) {
   .st-frame {
@@ -511,27 +543,16 @@
   }
 }
 
-.st-slides {
+.st-story {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  min-height: 0;
-  gap: 0;
-  scrollbar-width: none;
-}
-.st-slides::-webkit-scrollbar {
-  display: none;
-}
-.st-slide {
-  flex: 0 0 100%;
-  min-width: 100%;
-  height: 100%;
-}
-.st-item {
-  width: 100%;
-  height: 100%;
+  will-change: transform, opacity;
 }
 .st-card {
-  position: relative;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -540,6 +561,17 @@
   transform-origin: center center;
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
+  animation: st-slide-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes st-slide-in {
+  from {
+    opacity: 0.55;
+    transform: scale(1.014);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .st-card-contain {
   background:
@@ -591,40 +623,6 @@
 .st-video.is-contain {
   object-fit: contain;
   padding: 3.7rem 0.85rem 8.2rem;
-}
-
-/* Scroll-driven page-turn (view-timeline) */
-@supports (view-timeline: --st-stories inline) {
-  .st-slide {
-    view-timeline: --st-stories inline;
-  }
-  .st-card {
-    animation: st-flip linear both;
-    animation-timeline: --st-stories;
-    animation-range: cover;
-  }
-}
-@keyframes st-flip {
-  0% {
-    transform: perspective(var(--st-perspective)) rotateY(89deg);
-    transform-origin: left center;
-  }
-  49% {
-    transform: perspective(var(--st-perspective)) rotateY(0deg);
-    transform-origin: left center;
-  }
-  50% {
-    transform: perspective(var(--st-perspective)) rotateY(0deg);
-    transform-origin: center center;
-  }
-  51% {
-    transform: perspective(var(--st-perspective)) rotateY(0deg);
-    transform-origin: right center;
-  }
-  100% {
-    transform: perspective(var(--st-perspective)) rotateY(-89deg);
-    transform-origin: right center;
-  }
 }
 
 /* HUD */
@@ -716,6 +714,20 @@
   font-size: 11px;
   color: rgb(255 255 255 / 0.72);
 }
+.st-story-pos {
+  flex-shrink: 0;
+  padding: 3px 7px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.32);
+  color: rgb(255 255 255 / 0.82);
+  font-size: 10.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
 .st-close {
   pointer-events: auto;
   display: inline-flex;
@@ -724,7 +736,6 @@
   width: 34px;
   height: 34px;
   flex-shrink: 0;
-  margin-left: auto;
   border: 1px solid rgb(255 255 255 / 0.14);
   border-radius: 999px;
   background: rgb(0 0 0 / 0.38);
@@ -826,6 +837,9 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
+  padding: 0;
+  appearance: none;
+  font: inherit;
   border: 1px solid rgb(255 255 255 / 0.12);
   border-radius: 999px;
   background: var(--st-chrome-bg);
@@ -902,6 +916,9 @@
   .st-card,
   .st-content[data-open] .st-frame {
     animation: none !important;
+  }
+  .st-frame {
+    cursor: default;
   }
   .st-ring-frame,
   .st-highlight-card,

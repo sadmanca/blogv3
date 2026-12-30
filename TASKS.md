@@ -43,6 +43,15 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 
 ## Current batch (shipped 2026-12-30)
 
+- [x] **Stories — Instagram-style interactions** (verified locally desktop + mobile touch; live verification pending)
+  - Tap/click right side of the story advances to the next slide (continues into the next story at the last slide); tap/click left side rewinds (previous story from slide 1); hold (~380 ms) pauses progress + video and resumes without advancing.
+  - Horizontal pointer drag (mouse + touch) follows the finger and switches to the next/previous story past ~20% width or flick velocity; rubber-bands on the first story, closes on swipe-left at the last story. Desktop side arrows switch stories; ←/→ step slides and ↑/↓/PageUp/PageDown jump stories; Esc/pull-down/outside click/close still work (Ramka `Stage` `morphRef` restores pull-to-dismiss).
+  - Story transitions animate 170 ms out + 270 ms in (reduced-motion skips animation), slide changes use a reveal animation; HUD shows story position (`2/7`), highlight title, progress segments, caption and last-slide CTA. `onOpenStory` syncs `?s=` + seen state on every story switch; tray rings now use cover photos (`getStoryCover`).
+- [x] **`/photos/` — photo gallery page** (`src/pages/photos.astro`, `src/data/photos.ts`, `src/styles/photos.css`, `src/scripts/controllers/photos.ts`, `src/scripts/photos-viewer.tsx`)
+  - Curated 7-photo gallery (ECE Capstone Design Fair photos credited to Matthew Tierney / UofT ECE, gym + selfie, portrait) with captions, location/date, credits and post links; Ramka lightbox viewer (native swipe, zoom buttons/pinch/double-click, arrow-key nav, counter, caption chrome, pull-to-close, shareable `?p=` deep links).
+  - Toolbar toggles for **layout** (Masonry / Timeline; persisted in localStorage + `?view=`) and **loading** (Infinite / Pages; 3 per batch/page, persisted + `?load=`/`?page=`).
+  - Masonry: CSS-columns fallback, JS upgrades to grid row-span masonry so appended batches pack into the shortest column without shifting existing tiles; ResizeObserver/resize re-layout; no overlap verified. Timeline: year groups (Hello, 2025, 2024, 2023, 2019) on a rail with dots + media/text cards; empty groups hide under filtering.
+  - Infinite scroll: IntersectionObserver sentinel + 120 px prefetch + "Load more photos" fallback + status text + reveal animation. Pages mode: Prev/Next + numbered page buttons, `Page N of M`, scroll-to-top, page-aware URL, deep links (`?view=timeline&load=pages&page=2`). Links added to More dropdown, footer, command palette (`>photos`), 404, and `/stories/` cross-link.
 - [x] **`/stats/` — “By the numbers”** — build-time dashboard, pure static SVG charts (writing-by-year bars, month×year heatmap, year table, reading + screen panels, tag bars, guestbook passport panel), zero page JS; linked from footer, More dropdown, 404, command palette, `/api/`.
 - [x] **`/watching/` — public media library** — Trakt movies + shows library with stats row, static ratings-distribution bars (movies vs shows), top-rated movie/show lists, client filters by type/rating/decade, TMDB posters with `zoom-image` + `data-zoom-hires`; `/media` redirects here.
 - [x] **Guestbook passport map** — coarse ISO alpha-2 `country` stored from Cloudflare edge headers (`request.cf.country` / `cf-ipcountry`; no IP stored, no prompt) on new entries; stats count distinct countries; dotted world map rendered from committed `src/data/world-map.json` (3,716 land dots, 250 country pins), country flag/name chips, “Stamps from N countries”; admin CLI `country <id> <CC|none>`; entry cards show flag next to Home port.
@@ -57,6 +66,11 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 - [x] Workers Builds `_headers` gotcha fixed: the CI build cache restored a stale `public/_headers`, silently dropping the new API CORS/cache rules from CI-deployed versions. `scripts/build-headers.mjs` is now the canonical `_headers` source and the `clean-build-output` integration writes it into `.cloudflare/output/.../assets/_headers` in `astro:build:done` (verified live on CI deploy `1edb87e9…`: CORS `*`, expose `ETag`, `max-age=3600, stale-while-revalidate=86400`).
 - [x] Shallow-clone date fix: Workers Builds clones shallowly, so post commit dates were missing in CI. `scripts/last-modified.mjs` auto-refreshes committed `src/data/last-modified-snapshot.json` on full clones and falls back to it on shallow builds so the live post footer keeps "Last updated …".
 - [x] Final Workers Builds deploy `0a51a61f…` (version `f5cf9acb…`, commit `45342e0`) — full cache-busted live verification passed (API CORS/`ETag`/304/cache-control, watching, stats, changelog/colophon/api, post footer with "Last updated", 404, search, seasonal, Konami, arcade, guestbook map/memories intact).
+
+## Queued posts
+
+- [ ] **“What I read in 2026”** — year-in-review post: pull 2026 finished books/ratings/pages from Hardcover (`bun run hardcover:sync`), include the year grid + stats like the 2024/2025 reading posts, link from `/reading/` and `/changelog/`.
+- [ ] **“What I watched in 2026”** — year-in-review post: pull 2026 movies/shows/ratings from Trakt (`trakt_watched_*`), include grids + stats like the 2024/2025 watching posts, link from `/watching/` and `/changelog/`.
 
 ## Mini games / Easter eggs — possible future additions
 

@@ -3,6 +3,7 @@ import * as guestbook from './guestbook'
 import * as katex from './katex'
 import * as linkPreviews from './link-previews'
 import * as mediaGrid from './media-grid'
+import * as photos from './photos'
 import * as readingProgress from './reading-progress'
 import * as scrollProgress from './scroll-progress'
 import * as seasonal from './seasonal'
@@ -38,6 +39,7 @@ const controllers: Controller[] = [
   scrollProgress,
   seasonal,
   stories,
+  photos,
   mediaGrid,
   linkPreviews,
   katex,

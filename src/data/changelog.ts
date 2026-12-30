@@ -14,6 +14,20 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-30',
+    title: 'Stories got Instagram gestures + a new Photos page',
+    description:
+      'Stories now advance on tap, switch on swipe, and pause on hold — and /photos/ is a new gallery with masonry/timeline layouts and infinite or paged loading.',
+    tags: ['stories', 'photos', 'ramka', 'design'],
+    href: '/photos/',
+    items: [
+      'Stories viewer: tap right/left to step through slides, hold to pause, swipe left/right (or use the side arrows) to switch stories, arrow-key navigation, story position pill, and photo covers on the story rings',
+      'New /photos/ page: a curated gallery that opens in a Ramka lightbox with zoom, swipe/arrow navigation, captions, credits, post links, and shareable ?p= links',
+      'Two layout views (Masonry / Timeline) and two loading styles (Infinite / Pages), remembered in localStorage and URL parameters',
+      'JS-enhanced masonry packs new batches into the shortest column without shifting existing tiles; timeline groups photos by year',
+    ],
+  },
+  {
+    date: '2026-12-30',
     title: 'Watching, stats, guestbook passport map, seasonal touches, an API & a hidden arcade',
     description:
       'A batch of new corners of the site: a browseable media library, a zero-JS stats dashboard, a dotted guestbook map, optional seasonal flourishes, a public JSON API, and three tiny games.',

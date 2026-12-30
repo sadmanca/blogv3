@@ -5,6 +5,16 @@ import { getThumbnailColors } from '@/lib/thumbnail-colors'
 import { formatDate } from '@/lib/utils'
 import { lookupIcon } from '../../scripts/lib/icons.mjs'
 
+/** Best cover / thumbnail image for a story (same order as the highlight card). */
+export function getStoryCover(story: PublicStory): string | undefined {
+  return (
+    story.slides.find((slide) => slide.type === 'image' && slide.fit === 'cover')?.src ??
+    story.slides.find((slide) => slide.type === 'image')?.src ??
+    story.slides[0]?.poster ??
+    story.slides[0]?.src
+  )
+}
+
 export async function getStories(): Promise<PublicStory[]> {
   const posts = await getAllPostsAndSubposts()
   const byId = new Map(posts.map((post) => [post.id, post]))

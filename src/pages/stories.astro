@@ -2,7 +2,7 @@
 import StoriesTray from '@/components/StoriesTray.astro'
 import PageHead from '@/components/page-head.astro'
 import Layout from '@/layouts/layout.astro'
-import { getStories } from '@/lib/stories'
+import { getStories, getStoryCover } from '@/lib/stories'
 import { Icon } from '@twodft/astro-icon/components'
 
 const stories = await getStories()
@@ -26,11 +26,15 @@ const stories = await getStories()
       dashboards, and side projects. Each story ends with a link to the full post.
     </p>
     <div class="st-page-hints" aria-label="How stories work">
-      <span><Icon name="lucide:mouse-pointer-click" class="size-3.5" /> Tap a ring or card</span>
-      <span><Icon name="lucide:chevrons-left-right" class="size-3.5" /> Swipe or ← →</span>
+      <span><Icon name="lucide:mouse-pointer-click" class="size-3.5" /> Tap sides for next / previous slide</span>
+      <span><Icon name="lucide:chevrons-left-right" class="size-3.5" /> Swipe or side arrows for next story</span>
       <span><Icon name="lucide:hand" class="size-3.5" /> Hold to pause</span>
       <span><Icon name="lucide:arrow-down" class="size-3.5" /> Pull down / Esc to close</span>
     </div>
+    <p class="st-page-crosslink">
+      <Icon name="lucide:camera" class="size-3.5" />
+      Prefer stills? <a href="/photos/">Browse the photo gallery</a>.
+    </p>
   </section>
 
   <StoriesTray stories={stories} variant="page" />
@@ -46,11 +50,7 @@ const stories = await getStories()
     <div class="st-highlight-grid">
       {
         stories.map((story) => {
-          const cover =
-            story.slides.find((slide) => slide.type === 'image' && slide.fit === 'cover')?.src ??
-            story.slides.find((slide) => slide.type === 'image')?.src ??
-            story.slides[0]?.poster ??
-            story.slides[0]?.src
+          const cover = getStoryCover(story)
           return (
             <article
               class="st-highlight-card"
