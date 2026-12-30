@@ -1,8 +1,9 @@
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, passthroughImageService } from 'astro/config'
 import cloudflare from '@astrojs/cloudflare'
 import { napiImageService } from '@astrojs/image-napi'
+import { buildHeadersContent } from './scripts/build-headers.mjs'
 import { generateLqipMap } from './scripts/lqip-map.mjs'
 import { generateOgCards } from './scripts/og-cards.mjs'
 import { generateRelatedPosts } from './scripts/related-posts.mjs'
@@ -108,18 +109,14 @@ function cleanBuildOutputIntegration() {
         if (command !== 'build') return
         rmSync(new URL('./.cloudflare/output', config.root), { recursive: true, force: true })
       },
-      // Belt-and-braces: after every build, write _headers (public/_headers plus the
-      // adapter's immutable /_astro/* rule) straight into the output assets directory so
-      // the deployed version always carries the current CORS/cache rules even if the
-      // cached build output interferes with the normal public dir copy.
+      // Belt-and-braces: after every build, write _headers straight into the output
+      // assets directory from scripts/build-headers.mjs. Workers Builds' build cache can
+      // restore an older copy of public/ (which previously left public/_headers stale and
+      // silently dropped the API CORS/cache rules from the deployed version), so the
+      // canonical header rules must come from the current commit at build time.
       'astro:build:done': ({ dir, logger }: { dir: URL; logger: { info: (message: string) => void } }) => {
         if (!rootUrl) return
-        const source = readFileSync(new URL('./public/_headers', rootUrl), 'utf8')
-          .replace(/\r\n/g, '\n')
-          .trimEnd()
-        const assetsRule = '/_astro/*\n  Cache-Control: public, max-age=31536000, immutable\n'
-        const hasAssetsRule = /(^|\n)\/_astro\/\*\s*(\n|$)/.test(source)
-        const content = `${hasAssetsRule ? '' : `${assetsRule}\n`}${source}\n`
+        const content = buildHeadersContent()
         const targets = [
           new URL('./_headers', dir),
           new URL('./.cloudflare/output/v1/workers/default/assets/_headers', rootUrl),
