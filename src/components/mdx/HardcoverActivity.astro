@@ -6,7 +6,7 @@ interface Props {
   limit?: number
   className?: string
   profileUrl?: string
-  layout?: 'list' | 'grid'
+  layout?: 'list' | 'grid' | 'compact'
   /** Keep only the latest event per book (nice for a compact highlights grid). */
   latestPerBook?: boolean
 }
@@ -46,7 +46,11 @@ const dedupedUpdates = latestPerBook
   : sortedUpdates
 const updates = dedupedUpdates.slice(0, limit)
 const containerClass =
-  layout === 'grid' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-4'
+  layout === 'compact'
+    ? 'grid gap-2 sm:grid-cols-2'
+    : layout === 'grid'
+      ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3'
+      : 'space-y-4'
 
 const formatDate = (dateString: string) => {
   const date = new Date(dateString)
@@ -144,14 +148,89 @@ const starFill = (rating: number, index: number) =>
 </style>
 
 <div class={`hardcover-updates ${className}`}>
-  <div class={`updates-container ${containerClass}`}>
-    {
-      updates.length === 0 ? (
-        <div class="text-center text-gray-500 dark:text-gray-400 my-8">
-          <p>No recent updates found.</p>
-        </div>
-      ) : (
-        updates.map((update) => {
+  {
+    layout === 'compact' ? (
+      <div class={`updates-container ${containerClass}`}>
+        {updates.length === 0 ? (
+          <div class="text-center text-gray-500 dark:text-gray-400 my-8">
+            <p>No recent updates found.</p>
+          </div>
+        ) : (
+          updates.map((update) => {
+            const data = update.data
+            const date = formatDate(data.date)
+            const meta = metaFor(data.type)
+            const rating = Number(data.rating) || 0
+            const progress =
+              data.progress === null ? null : Math.max(0, Math.min(100, Number(data.progress)))
+            const details = [
+              data.bookAuthor,
+              data.type === 'progress' && progress !== null ? `${progress}%` : null,
+            ].filter(Boolean)
+
+            return (
+              <a
+                href={data.bookUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="update-item group flex items-center gap-2.5 rounded-lg border border-[#723c0c]/20 bg-[#fcf9e6]/20 px-2.5 py-1.5 transition-colors hover:border-[#723c0c]/40 hover:bg-[#723c0c]/10 dark:border-[#723c0c]/35 dark:bg-[#723c0c]/10 dark:hover:border-[#fcf9e6]/30 dark:hover:bg-[#723c0c]/25"
+                data-pub-date={data.date}
+                data-book-title={data.bookTitle}
+                title={`${meta.label} · ${data.bookTitle}${data.bookAuthor ? ` — ${data.bookAuthor}` : ''} · ${date}`}
+              >
+                <div class="relative h-11 w-7 shrink-0 overflow-hidden rounded bg-gray-200 dark:bg-gray-900">
+                  {data.bookCover ? (
+                    <img
+                      src={data.bookCover}
+                      alt=""
+                      class="h-full w-full object-cover"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  ) : (
+                    <div class="flex h-full w-full items-center justify-center">
+                      <Icon name="lucide:image" class="h-3.5 w-3.5 text-gray-400 dark:text-gray-600" />
+                    </div>
+                  )}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 text-sm leading-tight">
+                    <span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#723c0c] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#fcf9e6] dark:bg-[#fcf9e6] dark:text-[#723c0c]">
+                      <Icon name={meta.icon} class="h-3 w-3" />
+                      {meta.label}
+                    </span>
+                    <span class="truncate font-semibold text-gray-900 dark:text-gray-100">
+                      {data.bookTitle}
+                    </span>
+                  </div>
+                  <div class="mt-0.5 flex items-center gap-1.5 text-xs leading-tight text-gray-500 dark:text-gray-400">
+                    <span id={`time-ago-${update.id}`}>Some days ago</span>
+                    {rating > 0 && (
+                      <span
+                        class="inline-flex shrink-0 items-center gap-0.5 font-semibold text-[#723c0c] dark:text-[#e39a59]"
+                        title={`${rating}/5 stars`}
+                      >
+                        <Icon name="lucide:star" class="h-3 w-3 fill-current" />
+                        {rating}
+                      </span>
+                    )}
+                    {details.length > 0 && <span class="truncate">· {details.join(' · ')}</span>}
+                  </div>
+                </div>
+              </a>
+            )
+          })
+        )}
+      </div>
+    ) : (
+      <div class={`updates-container ${containerClass}`}>
+        {
+          updates.length === 0 ? (
+            <div class="text-center text-gray-500 dark:text-gray-400 my-8">
+              <p>No recent updates found.</p>
+            </div>
+          ) : (
+            updates.map((update) => {
           const data = update.data
           const date = formatDate(data.date)
           const meta = metaFor(data.type)
@@ -300,8 +379,10 @@ const starFill = (rating: number, index: number) =>
           )
         })
       )
-    }
-  </div>
+        }
+      </div>
+    )
+  }
 </div>
 
 <script is:inline data-astro-rerun>

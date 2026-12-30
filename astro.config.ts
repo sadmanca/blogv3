@@ -6,6 +6,8 @@ import { generateOgCards } from './scripts/og-cards.mjs'
 import { generateRelatedPosts } from './scripts/related-posts.mjs'
 import { generateSadmanGptIndex } from './scripts/sadman-gpt-index.mjs'
 
+import AutoImport from 'astro-auto-import'
+import indexnow from 'astro-indexnow'
 import mdx from '@astrojs/mdx'
 import react from '@astrojs/react'
 import sitemap from '@astrojs/sitemap'
@@ -25,6 +27,13 @@ import tailwindcss from '@tailwindcss/vite'
 import { generateZbsearchIndex } from './scripts/zbsearch-index.mjs'
 
 const isDevCommand = process.argv.slice(2).includes('dev')
+
+// IndexNow key (public; also served from public/<key>.txt). Workers Builds
+// injects WORKERS_CI=1; local builds only submit when INDEXNOW_ENABLED=true.
+const INDEXNOW_KEY = 'd72f5e4d6efbc450ac22f0b9ed40293b'
+const indexnowEnabled =
+  process.env.INDEXNOW_ENABLED === 'true' ||
+  (process.env.WORKERS_CI === '1' && process.env.INDEXNOW_ENABLED !== 'false')
 
 function lqipIntegration() {
   return {
@@ -147,10 +156,33 @@ export default defineConfig({
     ogCardsIntegration(),
     sadmanGptIndexIntegration(),
     relatedPostsIntegration(),
+    AutoImport({
+      imports: [
+        './src/components/mdx/Callout.astro',
+        './src/components/mdx/Code.astro',
+        './src/components/mdx/CodeToggle.astro',
+        './src/components/mdx/GoodreadsGrid.astro',
+        './src/components/mdx/TraktGrid.astro',
+        './src/components/mdx/Timeline.astro',
+        './src/components/mdx/TimelineEntry.astro',
+        './src/components/mdx/Marquee.astro',
+        './src/components/mdx/RedditPost.astro',
+      ],
+    }),
     mdx(),
     react(),
     sitemap(),
     icon(),
+    indexnow({
+      key: INDEXNOW_KEY,
+      enabled: indexnowEnabled,
+      dryRun: process.env.INDEXNOW_DRY_RUN === 'true',
+      logMode: 'normal',
+      retryAttempts: 2,
+      retryBaseDelayMs: 500,
+      retryMaxDelayMs: 2000,
+      buildOutputDir: './.cloudflare/output/v1/workers/default/assets',
+    }),
   ],
   vite: {
     plugins: [tailwindcss()] as any,

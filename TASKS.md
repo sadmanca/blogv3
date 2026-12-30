@@ -5,6 +5,15 @@ _Last updated: 2026-12-30_
 Living checklist for sadman.ca work. Tick items off as they ship and keep short notes on
 decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 
+## In progress
+
+- [ ] **Compact reading “Recent activity”** — switched `/reading/` to a 2-column compact row layout (small covers, one badge/title line + time/rating/author line), 6 items with latest-per-book; much shorter than the card grid.
+- [ ] **Astro integrations**
+  - [x] `astro-auto-import@0.6.0` (before `mdx()`): auto-imports the 9 MDX components (`Callout`, `Code`, `CodeToggle`, `GoodreadsGrid`, `TraktGrid`, `Timeline`, `TimelineEntry`, `Marquee`, `RedditPost`); removed 44 manual MDX import lines across 19 posts.
+  - [x] `astro-indexnow@2.3.10`: key file `public/<key>.txt` added; submits changed HTML from `buildOutputDir: ./.cloudflare/output/v1/workers/default/assets`; enabled on Workers Builds (`WORKERS_CI=1`) or locally with `INDEXNOW_ENABLED=true`; cache `.astro-indexnow-cache.json` committed (needs real run after deploy + commit cache).
+  - [x] `astro-dither@0.1.0`: `DitherAurora` masthead banner added to the top of the homepage bio card (purple palette matching the site accent; aria-hidden, reduced-motion supported).
+  - [ ] Verify `astro check`, build, browser tests, commit + deploy + live checks.
+
 ## Current batch (shipped)
 
 - [x] **Reading data migration: Goodreads → Hardcover** — commit `c052ca2`, Workers Build success, deployment `4f9ddccf…` at 100%
