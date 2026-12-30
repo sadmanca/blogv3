@@ -1,3 +1,4 @@
+import { rmSync } from 'node:fs'
 import { defineConfig, passthroughImageService } from 'astro/config'
 import cloudflare from '@astrojs/cloudflare'
 import { napiImageService } from '@astrojs/image-napi'
@@ -92,6 +93,22 @@ function sadmanGptIndexIntegration() {
   }
 }
 
+function cleanBuildOutputIntegration() {
+  return {
+    name: 'clean-build-output',
+    hooks: {
+      // Workers Builds restores .cloudflare/output from its build cache, which can leave
+      // public files (notably _headers) stale because the build skips copying files whose
+      // cached output looks newer. Clear the output directory at the start of every build
+      // so public assets, _headers/_redirects, and generated pages are always fresh.
+      'astro:config:setup': ({ command, config }: { command: string; config: { root: URL } }) => {
+        if (command !== 'build') return
+        rmSync(new URL('./.cloudflare/output', config.root), { recursive: true, force: true })
+      },
+    },
+  }
+}
+
 function lastModifiedIntegration() {
   return {
     name: 'last-modified',
@@ -168,6 +185,7 @@ export default defineConfig({
     remotePatterns: [{ protocol: 'https' }],
   },
   integrations: [
+    cleanBuildOutputIntegration(),
     zbsearchIndexIntegration(),
     lqipIntegration(),
     ogCardsIntegration(),
