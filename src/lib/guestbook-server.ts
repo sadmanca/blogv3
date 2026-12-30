@@ -38,17 +38,10 @@ export interface GuestbookEnv {
   RATE_LIMITER?: { limit: (options: { key: string }) => Promise<{ success: boolean }> }
 }
 
-const CACHE_TTL_MS = 6_000
 const MAX_ENTRIES = 2_000
 const MAX_LINKS_IN_MESSAGE = 1
 const SPAM_PATTERN =
   /\b(?:viagra|cialis|casino|porn|xxx|crypto\s*airdrop|buy\s+followers|free\s+followers|loan\s+offer|replica\s+watch)\b/i
-
-let entriesCache: { at: number; entries: GuestbookEntry[] } | null = null
-
-export function invalidateGuestbookCache() {
-  entriesCache = null
-}
 
 function isEntry(value: unknown): value is GuestbookEntry {
   if (!value || typeof value !== 'object') return false
@@ -90,11 +83,7 @@ function normalizeEntry(raw: GuestbookEntry): GuestbookEntry {
   }
 }
 
-export async function listAllEntries(kv: GuestbookKv, options: { fresh?: boolean } = {}) {
-  if (!options.fresh && entriesCache && Date.now() - entriesCache.at < CACHE_TTL_MS) {
-    return entriesCache.entries
-  }
-
+export async function listAllEntries(kv: GuestbookKv) {
   const keys: string[] = []
   let cursor: string | undefined
   for (let page = 0; page < 20; page += 1) {
@@ -117,14 +106,12 @@ export async function listAllEntries(kv: GuestbookKv, options: { fresh?: boolean
     }),
   )
 
-  const entries = values
+  return values
     .filter((entry): entry is GuestbookEntry => Boolean(entry))
     .sort((a, b) => {
       const diff = new Date(b.createdAt).valueOf() - new Date(a.createdAt).valueOf()
       return diff !== 0 ? diff : b.id.localeCompare(a.id)
     })
-  entriesCache = { at: Date.now(), entries }
-  return entries
 }
 
 export function toPublicEntry(entry: GuestbookEntry): PublicEntry {
@@ -302,19 +289,6 @@ function randomSeed(): number {
   return values[0] || 1
 }
 
-function upsertCachedEntry(entry: GuestbookEntry) {
-  if (!entriesCache) return
-  const rest = entriesCache.entries.filter((item) => item.id !== entry.id)
-  rest.push(entry)
-  rest.sort((a, b) => new Date(b.createdAt).valueOf() - new Date(a.createdAt).valueOf())
-  entriesCache = { at: Date.now(), entries: rest }
-}
-
-/** Keep an entry visible in this isolate's short-lived list cache after a write. */
-export function rememberGuestbookEntry(entry: GuestbookEntry) {
-  upsertCachedEntry(entry)
-}
-
 export async function createGuestbookEntry(
   kv: GuestbookKv,
   input: NewGuestbookInput,
@@ -338,7 +312,6 @@ export async function createGuestbookEntry(
     reply: null,
   }
   await kv.put(`${ENTRY_KEY_PREFIX}${id}`, JSON.stringify(entry))
-  upsertCachedEntry(entry)
   return entry
 }
 
@@ -360,7 +333,6 @@ export async function reactToEntry(
     reactions: { ...entry.reactions, [sticker]: next },
   }
   await kv.put(key, JSON.stringify(updated))
-  upsertCachedEntry(updated)
   return updated
 }
 
