@@ -229,9 +229,10 @@ export function validateGuestbookSubmission(raw: unknown, now = Date.now()): Val
     return { ok: false, error: 'Please refresh the page and try again.' }
   }
   const elapsed = now - startedAt
-  // Tolerate small clock skew between the visitor's device and the Worker:
-  // only very recent (or mildly future) timestamps look like instant bot posts.
-  if (elapsed > -60_000 && elapsed < 1200) {
+  // The client syncs its clock with serverTime, but still tolerate a device
+  // clock running ahead of the Worker (negative elapsed) rather than rejecting
+  // real visitors; only clearly instant posts are blocked.
+  if (elapsed >= 0 && elapsed < 1200) {
     return { ok: false, error: 'That was fast! Take a breath, then stamp your passport again.' }
   }
   if (elapsed > 24 * 60 * 60 * 1000) {
