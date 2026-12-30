@@ -1,6 +1,18 @@
 ---
 import { Icon } from '@twodft/astro-icon/components'
+import { getAllPosts } from '@/lib/data-utils'
+
+const commandPosts = (await getAllPosts()).map((post) => ({
+  title: post.data.title,
+  url: `/blog/${post.id}/`,
+}))
 ---
+
+<script
+  type="application/json"
+  id="search-command-data"
+  set:html={JSON.stringify({ posts: commandPosts })}
+/>
 
 <div id="search-dialog" class="search-dialog" hidden>
   <div class="search-backdrop" data-search-close></div>
@@ -17,7 +29,7 @@ import { Icon } from '@twodft/astro-icon/components'
         id="search-input"
         class="search-input"
         type="search"
-        placeholder="Search posts…"
+        placeholder="Search posts, or type > for commands…"
         autocomplete="off"
         autocapitalize="off"
         spellcheck="false"
@@ -56,6 +68,7 @@ import { Icon } from '@twodft/astro-icon/components'
       <span class="search-footer-hints">
         <span class="search-footer-hint"><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
         <span class="search-footer-hint"><kbd>Enter</kbd> open</span>
+        <span class="search-footer-hint search-footer-hint-commands"><kbd>&gt;</kbd> commands</span>
         <span class="search-footer-hint"><kbd>Esc</kbd> close</span>
       </span>
       <span class="search-footer-touch">Tap a result to open</span>
@@ -99,13 +112,104 @@ import { Icon } from '@twodft/astro-icon/components'
     hits: SearchHit[]
   }
 
-  const EMPTY_TITLE = 'Start typing to search'
-  const EMPTY_DESCRIPTION = 'Find posts by title, heading, or content.'
   const DEBOUNCE_MS = 60
   const LOADING_DELAY_MS = 140
   const CLOSE_ANIMATION_MS = 220
   const MAX_RESULTS = 24
   const VISIBLE_MATCHES_PER_GROUP = 4
+
+  const COMMAND_ICONS: Record<string, string> = {
+    sparkles:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg>',
+    shuffle:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.8-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></svg>',
+    link: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>',
+    sun: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>',
+    library:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>',
+    book: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg>',
+    folder:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+    hash: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></svg>',
+    rss: '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11a9 9 0 0 1 9 9"/><path d="M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></svg>',
+  }
+
+  interface CommandDef {
+    id: string
+    label: string
+    description: string
+    icon: string
+    hint?: string
+    href?: string
+    action?: 'random' | 'copy' | 'theme'
+  }
+
+  const COMMANDS: CommandDef[] = [
+    {
+      id: 'ask',
+      label: 'Ask SadmanGPT',
+      description: 'Chat with AI about the blog, with sources',
+      icon: 'sparkles',
+      href: '/sadman-gpt/',
+    },
+    {
+      id: 'random',
+      label: 'Random post',
+      description: 'Jump to a random blog post',
+      icon: 'shuffle',
+      action: 'random',
+      hint: 'surprise me',
+    },
+    {
+      id: 'copy',
+      label: 'Copy link to this page',
+      description: 'Copy the current URL to your clipboard',
+      icon: 'link',
+      action: 'copy',
+    },
+    {
+      id: 'theme',
+      label: 'Toggle theme',
+      description: 'Switch between light and dark mode',
+      icon: 'sun',
+      action: 'theme',
+    },
+    {
+      id: 'blog',
+      label: 'Browse all posts',
+      description: 'Open the blog archive',
+      icon: 'library',
+      href: '/blog/',
+    },
+    {
+      id: 'reading',
+      label: 'Reading list',
+      description: 'See what Sadman has been reading',
+      icon: 'book',
+      href: '/reading/',
+    },
+    {
+      id: 'projects',
+      label: 'Projects',
+      description: 'Browse side projects',
+      icon: 'folder',
+      href: '/projects/',
+    },
+    {
+      id: 'tags',
+      label: 'Browse tags',
+      description: 'Explore posts by topic',
+      icon: 'hash',
+      href: '/tags/',
+    },
+    {
+      id: 'rss',
+      label: 'Open RSS feed',
+      description: 'Subscribe to new posts',
+      icon: 'rss',
+      href: '/rss.xml',
+    },
+  ]
 
   let enginePromise: Promise<Engine> | null = null
   let activeController: AbortController | null = null
@@ -113,8 +217,8 @@ import { Icon } from '@twodft/astro-icon/components'
   let loadingTimer: number | undefined
   let closeTimer: number | undefined
   let searchToken = 0
-  let results: { hit: SearchHit; link: HTMLAnchorElement }[] = []
-  let activeLink: HTMLAnchorElement | null = null
+  let results: { hit?: SearchHit; link: HTMLElement }[] = []
+  let activeLink: HTMLElement | null = null
   let previousFocus: HTMLElement | null = null
   let lastQuery = ''
   let isOpen = false
@@ -230,7 +334,7 @@ import { Icon } from '@twodft/astro-icon/components'
     }
   }
 
-  function setActiveLink(link: HTMLAnchorElement | null, scroll = true) {
+  function setActiveLink(link: HTMLElement | null, scroll = true) {
     if (activeLink === link) return
     activeLink = link
     results.forEach((result) => {
@@ -425,8 +529,194 @@ import { Icon } from '@twodft/astro-icon/components'
     if (!variant) setStatus('')
   }
 
-  function renderEmptyState() {
-    renderState(EMPTY_TITLE, EMPTY_DESCRIPTION)
+  function createAskLink(query: string, index: number) {
+    const link = document.createElement('a')
+    link.className = 'search-ask'
+    link.href = `/sadman-gpt/?q=${encodeURIComponent(query)}`
+    link.id = `search-result-${index}`
+    link.setAttribute('role', 'option')
+    link.setAttribute('aria-selected', 'false')
+    link.dataset.searchSelectable = 'true'
+    link.dataset.searchPage = 'true'
+    link.dataset.astroPrefetch = 'false'
+
+    const icon = document.createElement('span')
+    icon.className = 'search-command-icon search-ask-icon'
+    icon.setAttribute('aria-hidden', 'true')
+    icon.innerHTML = COMMAND_ICONS.sparkles
+
+    const body = document.createElement('span')
+    body.className = 'search-command-body'
+    const label = document.createElement('span')
+    label.className = 'search-command-label'
+    label.textContent = `Ask SadmanGPT: “${query.length > 64 ? `${query.slice(0, 63)}…` : query}”`
+    const desc = document.createElement('span')
+    desc.className = 'search-command-desc'
+    desc.textContent = 'Get an AI answer grounded in blog posts'
+    body.append(label, desc)
+
+    const hint = document.createElement('span')
+    hint.className = 'search-command-hint'
+    hint.textContent = 'AI'
+
+    link.append(icon, body, hint)
+    return link
+  }
+
+  function renderCommands(filter: string) {
+    const container = getResultsEl()
+    if (!container) return
+
+    container.replaceChildren()
+    container.setAttribute('aria-busy', 'false')
+    results = []
+    activeLink = null
+
+    const needle = filter.trim().toLowerCase()
+    const filtered = COMMANDS.filter((command) => {
+      if (!needle) return true
+      return `${command.label} ${command.description}`.toLowerCase().includes(needle)
+    })
+
+    if (filtered.length === 0) {
+      renderState(`No commands match “${filter.trim()}”`, 'Try “random”, “ask”, “theme”, or “rss”.')
+      return
+    }
+
+    const label = document.createElement('div')
+    label.className = 'search-commands-label'
+    label.textContent = needle ? 'Commands' : 'Quick actions'
+    container.append(label)
+
+    const list = document.createElement('div')
+    list.className = 'search-commands'
+    list.setAttribute('role', 'group')
+    list.setAttribute('aria-label', 'Commands')
+
+    let index = 0
+    for (const command of filtered) {
+      const element = command.href ? document.createElement('a') : document.createElement('button')
+      if (element instanceof HTMLAnchorElement) {
+        element.href = command.href!
+        element.dataset.searchPage = 'true'
+        element.dataset.astroPrefetch = 'false'
+      } else if (element instanceof HTMLButtonElement) {
+        element.type = 'button'
+        element.dataset.searchAction = command.action ?? ''
+      }
+      element.className = 'search-command'
+      element.id = `search-result-${index}`
+      element.setAttribute('role', 'option')
+      element.setAttribute('aria-selected', 'false')
+      element.dataset.searchSelectable = 'true'
+
+      const icon = document.createElement('span')
+      icon.className = 'search-command-icon'
+      icon.setAttribute('aria-hidden', 'true')
+      icon.innerHTML = COMMAND_ICONS[command.icon] ?? ''
+
+      const body = document.createElement('span')
+      body.className = 'search-command-body'
+      const labelEl = document.createElement('span')
+      labelEl.className = 'search-command-label'
+      labelEl.textContent = command.label
+      const descEl = document.createElement('span')
+      descEl.className = 'search-command-desc'
+      descEl.textContent = command.description
+      body.append(labelEl, descEl)
+
+      element.append(icon, body)
+      if (command.hint) {
+        const hint = document.createElement('span')
+        hint.className = 'search-command-hint'
+        hint.textContent = command.hint
+        element.append(hint)
+      }
+
+      list.append(element)
+      results.push({ link: element })
+      index += 1
+    }
+
+    container.append(list)
+    setResultsExpanded(true)
+    setActiveLink(results[0]?.link ?? null, false)
+    setStatus(`${filtered.length} command${filtered.length === 1 ? '' : 's'}`)
+  }
+
+  function getCommandPosts(): { title: string; url: string }[] {
+    const dataEl = document.getElementById('search-command-data')
+    if (!dataEl?.textContent) return []
+    try {
+      const parsed = JSON.parse(dataEl.textContent)
+      return Array.isArray(parsed?.posts) ? parsed.posts : []
+    } catch {
+      return []
+    }
+  }
+
+  function openRandomPost() {
+    const posts = getCommandPosts()
+    if (posts.length === 0) {
+      setStatus('No posts available')
+      return
+    }
+    const current = window.location.pathname.replace(/\/+$/, '') || '/'
+    const candidates = posts.filter((post) => post.url.replace(/\/+$/, '') !== current)
+    const pool = candidates.length > 0 ? candidates : posts
+    const pick = pool[Math.floor(Math.random() * pool.length)]
+    closeDialog(false, true)
+    import('astro:transitions/client')
+      .then((mod) => mod.navigate(pick.url))
+      .catch(() => {
+        window.location.href = pick.url
+      })
+  }
+
+  async function copyCurrentLink() {
+    const url = window.location.href
+    let copied = false
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url)
+        copied = true
+      }
+    } catch {
+      copied = false
+    }
+    if (!copied) {
+      try {
+        const textarea = document.createElement('textarea')
+        textarea.value = url
+        textarea.setAttribute('readonly', '')
+        textarea.style.position = 'fixed'
+        textarea.style.opacity = '0'
+        document.body.append(textarea)
+        textarea.select()
+        copied = document.execCommand('copy')
+        textarea.remove()
+      } catch {
+        copied = false
+      }
+    }
+    setStatus(copied ? 'Link copied to clipboard' : 'Could not copy link')
+    getInput()?.focus({ preventScroll: true })
+  }
+
+  function handleSearchAction(action: string) {
+    if (action === 'random') {
+      openRandomPost()
+      return
+    }
+    if (action === 'copy') {
+      void copyCurrentLink()
+      return
+    }
+    if (action === 'theme') {
+      document.getElementById('theme-toggle')?.click()
+      closeDialog(false, true)
+      return
+    }
   }
 
   function renderLoading() {
@@ -468,9 +758,14 @@ import { Icon } from '@twodft/astro-icon/components'
     if (hits.length === 0) {
       renderState(
         `No results for “${query.trim()}”`,
-        'Try a different keyword or check the spelling.',
+        'Try a different keyword, or ask SadmanGPT below.',
       )
-      setStatus('No results')
+      const askLink = createAskLink(query.trim(), 0)
+      container.append(askLink)
+      results = [{ link: askLink }]
+      setResultsExpanded(true)
+      setActiveLink(askLink)
+      setStatus('No results · Ask SadmanGPT')
       return
     }
 
@@ -542,6 +837,11 @@ import { Icon } from '@twodft/astro-icon/components'
       container.append(groupEl)
     })
 
+    const askLink = createAskLink(query.trim(), resultIndex)
+    askLink.classList.add('search-ask-appended')
+    container.append(askLink)
+    results.push({ link: askLink })
+
     setResultsExpanded(true)
     setActiveLink(results[0]?.link ?? null)
     setStatus(
@@ -553,10 +853,17 @@ import { Icon } from '@twodft/astro-icon/components'
     const term = rawTerm.trim()
     window.clearTimeout(loadingTimer)
 
+    if (term.startsWith('>')) {
+      searchToken++
+      activeController?.abort()
+      renderCommands(term.slice(1))
+      return
+    }
+
     if (!term) {
       searchToken++
       activeController?.abort()
-      renderEmptyState()
+      renderCommands('')
       return
     }
 
@@ -618,7 +925,7 @@ import { Icon } from '@twodft/astro-icon/components'
     window.clearTimeout(loadingTimer)
     activeController?.abort()
     searchToken++
-    renderEmptyState()
+    renderCommands('')
     input.focus({ preventScroll: true })
   }
 
@@ -651,7 +958,7 @@ import { Icon } from '@twodft/astro-icon/components'
     if (input.value.trim()) {
       void runSearch(input.value)
     } else {
-      renderEmptyState()
+      renderCommands('')
     }
   }
 
@@ -719,6 +1026,19 @@ import { Icon } from '@twodft/astro-icon/components'
       return
     }
 
+    const actionButton = target.closest<HTMLElement>('[data-search-action]')
+    if (actionButton) {
+      event.preventDefault()
+      handleSearchAction(actionButton.dataset.searchAction ?? '')
+      return
+    }
+
+    if (target.closest('[data-random-post]')) {
+      event.preventDefault()
+      openRandomPost()
+      return
+    }
+
     if (target.closest('[data-search-result], [data-search-page]')) {
       // Let the anchor's click reach Astro's ClientRouter; just dismiss the
       // dialog synchronously so the page transition starts cleanly.
@@ -767,7 +1087,7 @@ import { Icon } from '@twodft/astro-icon/components'
       if (!isOpen) return
       const target = event.target
       if (!(target instanceof Element)) return
-      const link = target.closest<HTMLAnchorElement>('[data-search-result]')
+      const link = target.closest<HTMLElement>('[data-search-selectable]')
       if (!link || link.hidden) return
       if (link !== activeLink) setActiveLink(link)
     },

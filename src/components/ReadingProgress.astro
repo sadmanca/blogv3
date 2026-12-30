@@ -1,0 +1,61 @@
+---
+interface Props {
+  postId: string
+  title: string
+  minutes: number
+}
+
+const { postId, title, minutes } = Astro.props
+const CIRCUMFERENCE = 2 * Math.PI * 10
+---
+
+<div
+  id="reading-progress"
+  class="reading-progress"
+  data-reading-minutes={minutes}
+  data-post-title={title}
+  data-post-url={`/blog/${postId}/`}
+>
+  <div class="reading-hud" data-reading-hud hidden>
+    <span class="reading-ring" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <circle class="reading-ring-track" cx="12" cy="12" r="10" fill="none" stroke-width="2.5" />
+        <circle
+          class="reading-ring-fill"
+          data-reading-ring
+          cx="12"
+          cy="12"
+          r="10"
+          fill="none"
+          stroke-width="2.5"
+          stroke-dasharray={CIRCUMFERENCE}
+          stroke-dashoffset={CIRCUMFERENCE}
+          transform="rotate(-90 12 12)"></circle>
+      </svg>
+    </span>
+    <span class="reading-hud-text">
+      <span class="reading-hud-progress">
+        <span data-reading-percent>0%</span>
+        <span class="reading-hud-sep" aria-hidden="true">·</span>
+        <span data-reading-time></span>
+      </span>
+      <span class="reading-hud-section" data-reading-section></span>
+    </span>
+  </div>
+
+  <div class="reading-resume" data-reading-resume hidden>
+    <div class="reading-resume-text">
+      <span class="reading-resume-title">Continue reading</span>
+      <span class="reading-resume-meta" data-reading-resume-meta></span>
+    </div>
+    <button type="button" class="reading-resume-btn" data-reading-resume-btn>Resume</button>
+    <button
+      type="button"
+      class="reading-resume-dismiss"
+      data-reading-resume-dismiss
+      aria-label="Dismiss continue reading"
+    >
+      &times;
+    </button>
+  </div>
+</div>

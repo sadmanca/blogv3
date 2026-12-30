@@ -1,5 +1,7 @@
 import * as katex from './katex'
+import * as linkPreviews from './link-previews'
 import * as mediaGrid from './media-grid'
+import * as readingProgress from './reading-progress'
 import * as scrollProgress from './scroll-progress'
 import * as subpostsHeader from './subposts-header'
 import * as subpostsSidebar from './subposts-sidebar'
@@ -26,8 +28,10 @@ const controllers: Controller[] = [
   tocHeader,
   subpostsSidebar,
   subpostsHeader,
+  readingProgress,
   scrollProgress,
   mediaGrid,
+  linkPreviews,
   katex,
 ]
 

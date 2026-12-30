@@ -1,0 +1,982 @@
+---
+import { Icon } from '@twodft/astro-icon/components'
+
+const suggestions = [
+  'Why does Sadman use Trello?',
+  'What books did Sadman read in 2025?',
+  'How does Sadman deal with email?',
+  "What is Sadman's VS Code setup like?",
+  'How do I get started with journaling?',
+]
+---
+
+<div id="sadman-gpt" class="sg-root">
+  <aside class="sg-sidebar" data-sg-sidebar aria-label="Chat history">
+    <div class="sg-sidebar-head">
+      <button type="button" class="sg-new-chat" data-sg-new>
+        <Icon name="lucide:square-pen" class="size-4" />
+        <span>New chat</span>
+      </button>
+      <button
+        type="button"
+        class="sg-icon-btn sg-sidebar-close"
+        data-sg-sidebar-close
+        aria-label="Close chat history"
+      >
+        <Icon name="lucide:x" class="size-4" />
+      </button>
+    </div>
+    <div class="sg-history-label">Recent chats</div>
+    <div class="sg-history" data-sg-history></div>
+    <div class="sg-sidebar-foot">
+      Answers are generated from Sadman's blog posts. Check the cited sources for details.
+    </div>
+  </aside>
+
+  <div class="sg-sidebar-backdrop" data-sg-sidebar-close hidden></div>
+
+  <div class="sg-main">
+    <header class="sg-topbar">
+      <button
+        type="button"
+        class="sg-icon-btn sg-menu-btn"
+        data-sg-sidebar-open
+        aria-label="Open chat history"
+      >
+        <Icon name="lucide:menu" class="size-5" />
+      </button>
+      <div class="sg-brand">
+        <span class="sg-brand-badge" aria-hidden="true">
+          <Icon name="lucide:sparkles" class="size-4" />
+        </span>
+        <div>
+          <h1>SadmanGPT</h1>
+          <p>Ask my blog</p>
+        </div>
+      </div>
+      <button type="button" class="sg-icon-btn sg-new-mobile" data-sg-new aria-label="New chat">
+        <Icon name="lucide:plus" class="size-5" />
+      </button>
+    </header>
+
+    <div class="sg-scroll" data-sg-scroll>
+      <div class="sg-empty" data-sg-empty>
+        <div class="sg-empty-badge" aria-hidden="true">
+          <Icon name="lucide:sparkles" class="size-6" />
+        </div>
+        <h2>Ask SadmanGPT</h2>
+        <p>
+          Questions about Sadman's posts on software, books, movies, university, and more —
+          answered with citations from the blog.
+        </p>
+        <div class="sg-suggestions">
+          {
+            suggestions.map((suggestion) => (
+              <button
+                type="button"
+                class="sg-suggestion"
+                data-sg-suggest={suggestion}
+              >
+                <span>{suggestion}</span>
+                <Icon name="lucide:arrow-up-right" class="size-3.5 shrink-0" />
+              </button>
+            ))
+          }
+        </div>
+      </div>
+      <div
+        class="sg-messages"
+        data-sg-messages
+        role="log"
+        aria-label="Chat messages"
+        aria-live="polite"
+      ></div>
+    </div>
+
+    <form class="sg-composer" data-sg-form>
+      <div class="sg-composer-box">
+        <textarea
+          class="sg-input"
+          data-sg-input
+          rows="1"
+          maxlength="2000"
+          placeholder="Ask about anything Sadman has written…"
+          aria-label="Message SadmanGPT"
+          autocomplete="off"
+          autocapitalize="sentences"
+          spellcheck="true"></textarea>
+        <button type="submit" class="sg-send" data-sg-send aria-label="Send message">
+          <Icon name="lucide:arrow-up" class="size-4" />
+        </button>
+        <button
+          type="button"
+          class="sg-stop"
+          data-sg-stop
+          aria-label="Stop generating"
+          hidden
+        >
+          <span class="sg-stop-square" aria-hidden="true"></span>
+        </button>
+      </div>
+      <p class="sg-disclaimer">
+        SadmanGPT can make mistakes. Check the linked sources in each answer.
+      </p>
+    </form>
+  </div>
+</div>
+
+<script>
+  type Source = {
+    n: number
+    title: string
+    url: string
+    section: string
+    postId: string
+  }
+
+  type ChatMessage = {
+    role: 'user' | 'assistant'
+    content: string
+    sources?: Source[]
+    error?: string
+  }
+
+  type Conversation = {
+    id: string
+    title: string
+    createdAt: number
+    updatedAt: number
+    messages: ChatMessage[]
+  }
+
+  const STORAGE_KEY = 'sadman-gpt-conversations-v1'
+  const MAX_CONVERSATIONS = 20
+
+  const ICONS = {
+    copy: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    check: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+    trash: '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>',
+    sparkles:
+      '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></svg>',
+  } as const
+
+  let activeId: string | null = null
+  let messages: ChatMessage[] = []
+  let conversations: Conversation[] = []
+  let streaming = false
+  let abortController: AbortController | null = null
+  let stickToBottom = true
+  let sidebarOpen = false
+
+  function el<T extends Element>(root: ParentNode, selector: string): T | null {
+    return root.querySelector<T>(selector)
+  }
+
+  function escapeHtml(value: string): string {
+    return value
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
+  }
+
+  function safeUrl(raw: string): string | null {
+    const value = raw.trim()
+    if (!value) return null
+    if (/^https?:\/\//i.test(value) || value.startsWith('/') || value.startsWith('#')) return value
+    return null
+  }
+
+  function renderInline(raw: string, sources?: Source[]): string {
+    let text = escapeHtml(raw)
+    const codeSpans: string[] = []
+    text = text.replace(/`([^`]+)`/g, (_match, code: string) => {
+      const token = `\u0000IC${codeSpans.length}\u0000`
+      codeSpans.push(`<code>${code}</code>`)
+      return token
+    })
+
+    // Markdown links (http/https/relative only).
+    text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (match, label: string, url: string) => {
+      const decoded = url.replace(/&amp;/g, '&')
+      const safe = safeUrl(decoded)
+      if (!safe) return match
+      const external = /^https?:\/\//i.test(safe)
+      return `<a href="${safe}"${external ? ' target="_blank" rel="noopener noreferrer"' : ''} data-astro-prefetch="false">${label}</a>`
+    })
+
+    text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    text = text.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>')
+    text = text.replace(/(^|[^_])_([^_\n]+)_/g, '$1<em>$2</em>')
+
+    // Inline citations like [1] or [1, 2]
+    text = text.replace(/\[(\d+(?:\s*,\s*\d+)*)\]/g, (match, list: string) => {
+      if (!sources || sources.length === 0) return match
+      const numbers = list
+        .split(',')
+        .map((part) => Number(part.trim()))
+        .filter((n) => Number.isInteger(n))
+      if (numbers.length === 0) return match
+      const links = numbers.map((n) => {
+        const source = sources.find((item) => item.n === n)
+        if (!source) return `[${n}]`
+        return `<a class="sg-cite" href="${escapeHtml(source.url)}" data-astro-prefetch="false" title="${escapeHtml(source.title)} — ${escapeHtml(source.section)}">${n}</a>`
+      })
+      return `<span class="sg-cite-group">${links.join('')}</span>`
+    })
+
+    text = text.replace(/\u0000IC(\d+)\u0000/g, (_match, index: string) => codeSpans[Number(index)] ?? '')
+    return text.replace(/\n/g, '<br>')
+  }
+
+  function renderMarkdown(markdown: string, sources?: Source[]): string {
+    const lines = String(markdown ?? '').replace(/\r\n/g, '\n').split('\n')
+    const html: string[] = []
+    let paragraph: string[] = []
+    let listType: 'ul' | 'ol' | null = null
+    let listItems: string[] = []
+    let inCode = false
+    let codeLines: string[] = []
+
+    const flushParagraph = () => {
+      if (paragraph.length === 0) return
+      html.push(`<p>${renderInline(paragraph.join(' '), sources)}</p>`)
+      paragraph = []
+    }
+    const flushList = () => {
+      if (!listType || listItems.length === 0) {
+        listType = null
+        listItems = []
+        return
+      }
+      html.push(`<${listType}>${listItems.map((item) => `<li>${renderInline(item, sources)}</li>`).join('')}</${listType}>`)
+      listType = null
+      listItems = []
+    }
+
+    for (const line of lines) {
+      if (/^\s*```/.test(line)) {
+        if (inCode) {
+          html.push(`<pre class="sg-code"><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`)
+          codeLines = []
+          inCode = false
+        } else {
+          flushParagraph()
+          flushList()
+          inCode = true
+        }
+        continue
+      }
+      if (inCode) {
+        codeLines.push(line)
+        continue
+      }
+
+      const trimmed = line.trim()
+      if (!trimmed) {
+        flushParagraph()
+        flushList()
+        continue
+      }
+      const heading = trimmed.match(/^(#{1,4})\s+(.*)$/)
+      if (heading) {
+        flushParagraph()
+        flushList()
+        const level = Math.min(4, heading[1].length + 1)
+        html.push(`<h${level}>${renderInline(heading[2], sources)}</h${level}>`)
+        continue
+      }
+      if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+        flushParagraph()
+        flushList()
+        html.push('<hr>')
+        continue
+      }
+      const bullet = trimmed.match(/^[-*•]\s+(.*)$/)
+      if (bullet) {
+        flushParagraph()
+        if (listType !== 'ul') flushList()
+        listType = 'ul'
+        listItems.push(bullet[1])
+        continue
+      }
+      const numbered = trimmed.match(/^\d+[.)]\s+(.*)$/)
+      if (numbered) {
+        flushParagraph()
+        if (listType !== 'ol') flushList()
+        listType = 'ol'
+        listItems.push(numbered[1])
+        continue
+      }
+      const quote = trimmed.match(/^>\s?(.*)$/)
+      if (quote) {
+        flushParagraph()
+        flushList()
+        html.push(`<blockquote>${renderInline(quote[1], sources)}</blockquote>`)
+        continue
+      }
+      flushList()
+      paragraph.push(trimmed)
+    }
+
+    if (inCode) {
+      html.push(`<pre class="sg-code"><code>${escapeHtml(codeLines.join('\n'))}</code></pre>`)
+    }
+    flushParagraph()
+    flushList()
+    return html.join('')
+  }
+
+  function loadConversations(): Conversation[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (!raw) return []
+      const parsed = JSON.parse(raw)
+      if (!Array.isArray(parsed)) return []
+      return parsed
+        .filter((item) => item && typeof item.id === 'string' && Array.isArray(item.messages))
+        .map((item) => ({
+          id: String(item.id),
+          title: String(item.title || 'New chat'),
+          createdAt: Number(item.createdAt) || Date.now(),
+          updatedAt: Number(item.updatedAt) || Date.now(),
+          messages: item.messages
+            .filter((message: any) => message && (message.role === 'user' || message.role === 'assistant'))
+            .map((message: any) => ({
+              role: message.role,
+              content: String(message.content ?? ''),
+              sources: Array.isArray(message.sources) ? message.sources : undefined,
+              error: typeof message.error === 'string' ? message.error : undefined,
+            })),
+        }))
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+    } catch {
+      return []
+    }
+  }
+
+  function persistConversations(root: HTMLElement) {
+    try {
+      const limit = MAX_CONVERSATIONS
+      conversations = conversations
+        .filter((conversation) => conversation.messages.length > 0)
+        .sort((a, b) => b.updatedAt - a.updatedAt)
+        .slice(0, limit)
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(conversations))
+    } catch {
+      // Storage may be unavailable (private mode/quota); chat still works in memory.
+    }
+    renderSidebar(root)
+  }
+
+  function currentConversation(): Conversation | null {
+    if (!activeId) return null
+    return conversations.find((conversation) => conversation.id === activeId) ?? null
+  }
+
+  function syncActiveConversation() {
+    const existing = currentConversation()
+    if (existing) {
+      existing.messages = messages
+      existing.updatedAt = Date.now()
+      return
+    }
+    if (!activeId) return
+    const firstUser = messages.find((message) => message.role === 'user')
+    conversations.unshift({
+      id: activeId,
+      title: (firstUser?.content ?? 'New chat').replace(/\s+/g, ' ').slice(0, 48),
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      messages,
+    })
+  }
+
+  function renderSidebar(root: HTMLElement) {
+    const container = el<HTMLElement>(root, '[data-sg-history]')
+    if (!container) return
+    container.replaceChildren()
+    const sorted = [...conversations].sort((a, b) => b.updatedAt - a.updatedAt)
+    if (sorted.length === 0) {
+      const empty = document.createElement('p')
+      empty.className = 'sg-history-empty'
+      empty.textContent = 'No conversations yet.'
+      container.append(empty)
+      return
+    }
+    for (const conversation of sorted) {
+      const row = document.createElement('div')
+      row.className = 'sg-history-item'
+      if (conversation.id === activeId) row.classList.add('is-active')
+
+      const open = document.createElement('button')
+      open.type = 'button'
+      open.className = 'sg-history-open'
+      open.dataset.sgOpenChat = conversation.id
+      const title = document.createElement('span')
+      title.className = 'sg-history-title'
+      title.textContent = conversation.title
+      open.append(title)
+
+      const remove = document.createElement('button')
+      remove.type = 'button'
+      remove.className = 'sg-history-delete'
+      remove.dataset.sgDeleteChat = conversation.id
+      remove.setAttribute('aria-label', `Delete chat: ${conversation.title}`)
+      remove.innerHTML = ICONS.trash
+
+      row.append(open, remove)
+      container.append(row)
+    }
+  }
+
+  function setSidebar(root: HTMLElement, open: boolean) {
+    sidebarOpen = open
+    root.classList.toggle('sg-sidebar-open', open)
+    const backdrop = el<HTMLElement>(root, '.sg-sidebar-backdrop')
+    if (backdrop) backdrop.hidden = !open
+  }
+
+  function renderSources(sources: Source[]): HTMLElement {
+    const wrap = document.createElement('div')
+    wrap.className = 'sg-sources'
+    const label = document.createElement('div')
+    label.className = 'sg-sources-label'
+    label.textContent = sources.length === 1 ? 'Source' : 'Sources'
+    wrap.append(label)
+
+    const list = document.createElement('div')
+    list.className = 'sg-source-list'
+    for (const source of sources) {
+      const link = document.createElement('a')
+      link.className = 'sg-source'
+      link.href = source.url
+      link.dataset.astroPrefetch = 'false'
+      const num = document.createElement('span')
+      num.className = 'sg-source-num'
+      num.textContent = String(source.n)
+      const text = document.createElement('span')
+      text.className = 'sg-source-text'
+      const title = document.createElement('span')
+      title.className = 'sg-source-title'
+      title.textContent = source.title
+      text.append(title)
+      if (source.section && source.section !== 'Overview') {
+        const section = document.createElement('span')
+        section.className = 'sg-source-section'
+        section.textContent = source.section
+        text.append(section)
+      }
+      link.append(num, text)
+      list.append(link)
+    }
+    wrap.append(list)
+    return wrap
+  }
+
+  function createMessageElement(
+    message: ChatMessage,
+    index: number,
+    isStreaming = false,
+  ): HTMLElement {
+    const row = document.createElement('div')
+    row.className = `sg-msg sg-msg-${message.role}`
+    row.dataset.msgIndex = String(index)
+
+    if (message.role === 'user') {
+      const bubble = document.createElement('div')
+      bubble.className = 'sg-user-bubble'
+      bubble.textContent = message.content
+      row.append(bubble)
+      return row
+    }
+
+    const avatar = document.createElement('div')
+    avatar.className = 'sg-avatar'
+    avatar.setAttribute('aria-hidden', 'true')
+    avatar.innerHTML = ICONS.sparkles
+
+    const body = document.createElement('div')
+    body.className = 'sg-assistant-body'
+
+    const content = document.createElement('div')
+    content.className = 'sg-msg-content'
+    content.dataset.sgContent = 'true'
+
+    if (message.content) {
+      content.innerHTML = renderMarkdown(message.content, message.sources)
+    } else if (isStreaming) {
+      content.innerHTML =
+        '<span class="sg-thinking" data-sg-thinking><span class="sg-dots"><i></i><i></i><i></i></span> Searching the blog…</span>'
+    }
+
+    if (message.error) {
+      const error = document.createElement('div')
+      error.className = 'sg-msg-error'
+      error.textContent = message.error
+      body.append(content, error)
+    } else {
+      body.append(content)
+    }
+
+    const sourcesHost = document.createElement('div')
+    sourcesHost.className = 'sg-sources-host'
+    sourcesHost.dataset.sgSourcesHost = 'true'
+    if (message.sources?.length && !isStreaming) {
+      sourcesHost.append(renderSources(message.sources))
+    }
+    body.append(sourcesHost)
+
+    if (!isStreaming && message.content) {
+      const actions = document.createElement('div')
+      actions.className = 'sg-msg-actions'
+      const copy = document.createElement('button')
+      copy.type = 'button'
+      copy.className = 'sg-copy-btn'
+      copy.dataset.sgCopy = String(index)
+      copy.setAttribute('aria-label', 'Copy answer')
+      copy.innerHTML = `${ICONS.copy}<span>Copy</span>`
+      actions.append(copy)
+      body.append(actions)
+    }
+
+    row.append(avatar, body)
+    return row
+  }
+
+  function renderAllMessages(root: HTMLElement) {
+    const container = el<HTMLElement>(root, '[data-sg-messages]')
+    if (!container) return
+    container.replaceChildren()
+    messages.forEach((message, index) => {
+      container.append(createMessageElement(message, index, false))
+    })
+    updateEmptyState(root)
+  }
+
+  function updateEmptyState(root: HTMLElement) {
+    const empty = el<HTMLElement>(root, '[data-sg-empty]')
+    if (empty) empty.hidden = messages.length > 0
+  }
+
+  function scrollToBottom(root: HTMLElement, force = false) {
+    const scroller = el<HTMLElement>(root, '[data-sg-scroll]')
+    if (!scroller) return
+    if (force || stickToBottom) {
+      scroller.scrollTop = scroller.scrollHeight
+    }
+  }
+
+  function setStreamingUi(root: HTMLElement, active: boolean) {
+    streaming = active
+    const send = el<HTMLButtonElement>(root, '[data-sg-send]')
+    const stop = el<HTMLButtonElement>(root, '[data-sg-stop]')
+    const input = el<HTMLTextAreaElement>(root, '[data-sg-input]')
+    if (send) send.hidden = active
+    if (stop) stop.hidden = !active
+    if (input) {
+      input.disabled = false
+      root.classList.toggle('is-streaming', active)
+    }
+    syncSendButton(root)
+  }
+
+  function syncSendButton(root: HTMLElement) {
+    const input = el<HTMLTextAreaElement>(root, '[data-sg-input]')
+    const send = el<HTMLButtonElement>(root, '[data-sg-send]')
+    if (!input || !send) return
+    send.disabled = streaming || input.value.trim().length === 0
+  }
+
+  function autoResizeInput(input: HTMLTextAreaElement) {
+    input.style.height = 'auto'
+    input.style.height = `${Math.min(input.scrollHeight, 168)}px`
+  }
+
+  function resetToNewChat(root: HTMLElement) {
+    if (streaming) abortController?.abort()
+    activeId = null
+    messages = []
+    renderAllMessages(root)
+    setStreamingUi(root, false)
+    el<HTMLElement>(root, '[data-sg-messages]')?.replaceChildren()
+    renderSidebar(root)
+    const input = el<HTMLTextAreaElement>(root, '[data-sg-input]')
+    if (input) {
+      input.value = ''
+      autoResizeInput(input)
+      input.focus({ preventScroll: true })
+    }
+    syncSendButton(root)
+    setSidebar(root, false)
+  }
+
+  function loadConversation(root: HTMLElement, id: string) {
+    if (streaming) abortController?.abort()
+    const conversation = conversations.find((item) => item.id === id)
+    if (!conversation) return
+    activeId = conversation.id
+    messages = conversation.messages.map((message) => ({
+      ...message,
+      sources: message.sources ? [...message.sources] : undefined,
+    }))
+    renderAllMessages(root)
+    setStreamingUi(root, false)
+    setSidebar(root, false)
+    stickToBottom = true
+    scrollToBottom(root, true)
+    renderSidebar(root)
+  }
+
+  async function sendMessage(root: HTMLElement, overrideText?: string) {
+    const input = el<HTMLTextAreaElement>(root, '[data-sg-input]')
+    const text = (overrideText ?? input?.value ?? '').trim()
+    if (!text || streaming) return
+
+    if (input) {
+      input.value = ''
+      autoResizeInput(input)
+    }
+    syncSendButton(root)
+
+    if (!activeId) {
+      activeId =
+        typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `chat-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+    }
+
+    const userMessage: ChatMessage = { role: 'user', content: text }
+    const assistantMessage: ChatMessage = { role: 'assistant', content: '' }
+    messages.push(userMessage, assistantMessage)
+    const assistantIndex = messages.length - 1
+
+    const container = el<HTMLElement>(root, '[data-sg-messages]')
+    if (!container) return
+    container.append(createMessageElement(userMessage, messages.length - 2))
+    const assistantEl = createMessageElement(assistantMessage, assistantIndex, true)
+    container.append(assistantEl)
+    updateEmptyState(root)
+    stickToBottom = true
+    scrollToBottom(root, true)
+
+    syncActiveConversation()
+    persistConversations(root)
+    setStreamingUi(root, true)
+
+    const controller = new AbortController()
+    abortController = controller
+
+    const contentEl = el<HTMLElement>(assistantEl, '[data-sg-content]')
+    const sourcesHost = el<HTMLElement>(assistantEl, '[data-sg-sources-host]')
+    let renderScheduled = false
+    const scheduleRender = () => {
+      if (renderScheduled) return
+      renderScheduled = true
+      requestAnimationFrame(() => {
+        renderScheduled = false
+        if (!contentEl) return
+        if (assistantMessage.content) {
+          contentEl.innerHTML = renderMarkdown(assistantMessage.content, assistantMessage.sources)
+          contentEl.classList.add('is-streaming')
+        }
+        scrollToBottom(root)
+      })
+    }
+
+    const payloadMessages = messages
+      .slice(0, -1)
+      .filter((message) => message.content.trim().length > 0 && !message.error)
+      .map((message) => ({ role: message.role, content: message.content }))
+
+    try {
+      const response = await fetch('/api/sadman-gpt', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: payloadMessages }),
+        signal: controller.signal,
+      })
+
+      if (!response.ok || !response.body) {
+        let message = 'SadmanGPT is unavailable right now. Please try again.'
+        try {
+          const data = await response.json()
+          if (typeof data?.error === 'string') message = data.error
+        } catch {}
+        throw new Error(message)
+      }
+
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+
+      const handleEvent = (rawEvent: string) => {
+        const dataLines = rawEvent
+          .split('\n')
+          .filter((line) => line.startsWith('data:'))
+          .map((line) => line.slice(5).trim())
+        if (dataLines.length === 0) return
+        let event: any
+        try {
+          event = JSON.parse(dataLines.join('\n'))
+        } catch {
+          return
+        }
+        if (event.type === 'sources' && Array.isArray(event.sources)) {
+          assistantMessage.sources = event.sources
+          if (sourcesHost && event.sources.length > 0) {
+            sourcesHost.replaceChildren(renderSources(event.sources))
+          }
+          scheduleRender()
+        } else if (event.type === 'token' && typeof event.text === 'string') {
+          if (!assistantMessage.content) {
+            const thinking = el<HTMLElement>(assistantEl, '[data-sg-thinking]')
+            if (thinking) thinking.remove()
+          }
+          assistantMessage.content += event.text
+          scheduleRender()
+        } else if (event.type === 'error') {
+          assistantMessage.error =
+            typeof event.message === 'string' ? event.message : 'Something went wrong.'
+        }
+      }
+
+      try {
+        while (true) {
+          const { value, done } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          let boundary
+          while ((boundary = buffer.indexOf('\n\n')) !== -1) {
+            const rawEvent = buffer.slice(0, boundary)
+            buffer = buffer.slice(boundary + 2)
+            handleEvent(rawEvent)
+          }
+        }
+        if (buffer.trim()) handleEvent(buffer)
+      } catch (error) {
+        if ((error as { name?: string })?.name === 'AbortError') {
+          // User pressed stop; keep any partial answer.
+        } else {
+          throw error
+        }
+      }
+
+      if (contentEl && assistantMessage.content) {
+        contentEl.innerHTML = renderMarkdown(assistantMessage.content, assistantMessage.sources)
+        contentEl.classList.remove('is-streaming')
+      }
+      if (!assistantMessage.content && !assistantMessage.error) {
+        assistantMessage.error = controller.signal.aborted
+          ? 'Stopped generating.'
+          : 'SadmanGPT returned an empty answer. Please try again.'
+      }
+      if (assistantMessage.error) {
+        let errorEl = el<HTMLElement>(assistantEl, '.sg-msg-error')
+        if (!errorEl) {
+          errorEl = document.createElement('div')
+          errorEl.className = 'sg-msg-error'
+          el<HTMLElement>(assistantEl, '.sg-assistant-body')?.append(errorEl)
+        }
+        errorEl.textContent = assistantMessage.error
+      }
+    } catch (error) {
+      const aborted = (error as { name?: string })?.name === 'AbortError'
+      if (!aborted || !assistantMessage.content) {
+        assistantMessage.error = aborted
+          ? 'Stopped generating.'
+          : error instanceof Error
+            ? error.message
+            : 'SadmanGPT ran into a problem. Please try again.'
+        if (contentEl) {
+          contentEl.innerHTML = ''
+          const thinking = el<HTMLElement>(assistantEl, '[data-sg-thinking]')
+          if (thinking) thinking.remove()
+        }
+      }
+      if (!assistantMessage.content && !assistantMessage.error) {
+        assistantMessage.error = 'Stopped generating.'
+      }
+      if (assistantMessage.error) {
+        const bodyEl = el<HTMLElement>(assistantEl, '.sg-assistant-body')
+        let errorEl = el<HTMLElement>(assistantEl, '.sg-msg-error')
+        if (!errorEl && bodyEl) {
+          errorEl = document.createElement('div')
+          errorEl.className = 'sg-msg-error'
+          bodyEl.append(errorEl)
+        }
+        if (errorEl) errorEl.textContent = assistantMessage.error
+      }
+    } finally {
+      if (abortController === controller) abortController = null
+      setStreamingUi(root, false)
+      syncActiveConversation()
+      persistConversations(root)
+      // Re-render the completed assistant message so copy buttons appear.
+      const contentElFinal = el<HTMLElement>(assistantEl, '[data-sg-content]')
+      if (contentElFinal && assistantMessage.content) {
+        contentElFinal.innerHTML = renderMarkdown(assistantMessage.content, assistantMessage.sources)
+        contentElFinal.classList.remove('is-streaming')
+      }
+      const existingActions = el<HTMLElement>(assistantEl, '.sg-msg-actions')
+      if (!existingActions && assistantMessage.content && !assistantMessage.error) {
+        const actions = document.createElement('div')
+        actions.className = 'sg-msg-actions'
+        const copy = document.createElement('button')
+        copy.type = 'button'
+        copy.className = 'sg-copy-btn'
+        copy.dataset.sgCopy = String(assistantIndex)
+        copy.setAttribute('aria-label', 'Copy answer')
+        copy.innerHTML = `${ICONS.copy}<span>Copy</span>`
+        actions.append(copy)
+        el<HTMLElement>(assistantEl, '.sg-assistant-body')?.append(actions)
+      }
+      scrollToBottom(root)
+      el<HTMLTextAreaElement>(root, '[data-sg-input]')?.focus({ preventScroll: true })
+    }
+  }
+
+  function initChat() {
+    const root = document.getElementById('sadman-gpt')
+    if (!root || root.dataset.bound === '1') return
+    root.dataset.bound = '1'
+
+    conversations = loadConversations()
+    renderSidebar(root)
+    updateEmptyState(root)
+
+    const input = el<HTMLTextAreaElement>(root, '[data-sg-input]')
+    const form = el<HTMLFormElement>(root, '[data-sg-form]')
+    const scroller = el<HTMLElement>(root, '[data-sg-scroll]')
+
+    autoResizeInput(input!)
+    syncSendButton(root)
+
+    input?.addEventListener('input', () => {
+      autoResizeInput(input)
+      syncSendButton(root)
+    })
+
+    input?.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault()
+        if (!streaming) void sendMessage(root)
+      }
+    })
+
+    form?.addEventListener('submit', (event) => {
+      event.preventDefault()
+      if (!streaming) void sendMessage(root)
+    })
+
+    el<HTMLButtonElement>(root, '[data-sg-stop]')?.addEventListener('click', () => {
+      abortController?.abort()
+    })
+
+    scroller?.addEventListener(
+      'scroll',
+      () => {
+        if (!scroller) return
+        stickToBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140
+      },
+      { passive: true },
+    )
+
+    root.addEventListener('click', (event) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+
+      const suggest = target.closest<HTMLElement>('[data-sg-suggest]')
+      if (suggest) {
+        const text = suggest.dataset.sgSuggest ?? ''
+        void sendMessage(root, text)
+        return
+      }
+
+      if (target.closest('[data-sg-new]')) {
+        resetToNewChat(root)
+        return
+      }
+      if (target.closest('[data-sg-sidebar-open]')) {
+        setSidebar(root, true)
+        return
+      }
+      if (target.closest('[data-sg-sidebar-close]')) {
+        setSidebar(root, false)
+        return
+      }
+
+      const deleteBtn = target.closest<HTMLElement>('[data-sg-delete-chat]')
+      if (deleteBtn) {
+        const id = deleteBtn.dataset.sgDeleteChat
+        conversations = conversations.filter((conversation) => conversation.id !== id)
+        if (id === activeId) {
+          activeId = null
+          messages = []
+          renderAllMessages(root)
+        }
+        persistConversations(root)
+        return
+      }
+
+      const openChat = target.closest<HTMLElement>('[data-sg-open-chat]')
+      if (openChat?.dataset.sgOpenChat) {
+        loadConversation(root, openChat.dataset.sgOpenChat)
+        return
+      }
+
+      const copyBtn = target.closest<HTMLButtonElement>('[data-sg-copy]')
+      if (copyBtn) {
+        const index = Number(copyBtn.dataset.sgCopy)
+        const message = messages[index]
+        if (!message) return
+        navigator.clipboard
+          ?.writeText(message.content)
+          .then(() => {
+            copyBtn.innerHTML = `${ICONS.check}<span>Copied</span>`
+            copyBtn.classList.add('is-copied')
+            window.setTimeout(() => {
+              copyBtn.innerHTML = `${ICONS.copy}<span>Copy</span>`
+              copyBtn.classList.remove('is-copied')
+            }, 1600)
+          })
+          .catch(() => {})
+      }
+    })
+
+    root.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && sidebarOpen) {
+        setSidebar(root, false)
+      }
+    })
+
+    // Prefill/auto-ask from ?q= (used by the search command palette).
+    const params = new URLSearchParams(window.location.search)
+    const initialQuery = params.get('q')?.trim()
+    if (initialQuery) {
+      history.replaceState(null, '', window.location.pathname)
+      void sendMessage(root, initialQuery.slice(0, 2000))
+    }
+
+    window.addEventListener(
+      'astro:before-swap',
+      () => {
+        abortController?.abort()
+      },
+      { once: true },
+    )
+  }
+
+  declare global {
+    interface Window {
+      __sadmanGptInit?: boolean
+    }
+  }
+
+  if (!window.__sadmanGptInit) {
+    window.__sadmanGptInit = true
+    document.addEventListener('astro:page-load', initChat)
+  }
+  initChat()
+</script>

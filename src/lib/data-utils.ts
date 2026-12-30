@@ -295,6 +295,13 @@ export async function getPostReadingTime(postId: string): Promise<string> {
   return result
 }
 
+export async function getPostReadingMinutes(postId: string): Promise<number> {
+  const post = await getPostById(postId)
+  if (!post) return 1
+  const wordCount = getWordCountCached(postId, post.body ?? '')
+  return Math.max(1, wordCount / 200)
+}
+
 // Helper function to cache word counts
 function getWordCountCached(postId: string, body: string): number {
   if (wordCountCache.has(postId)) {

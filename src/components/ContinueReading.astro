@@ -1,0 +1,15 @@
+---
+interface Props {
+  class?: string
+}
+
+const { class: className } = Astro.props
+---
+
+<section
+  id="continue-reading"
+  class:list={['continue-reading', className]}
+  data-continue-reading
+  aria-label="Continue reading"
+  hidden
+></section>

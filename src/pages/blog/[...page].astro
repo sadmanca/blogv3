@@ -1,6 +1,7 @@
 ---
 import BlogCard from '@/components/blog-card.astro'
 import Breadcrumbs from '@/components/breadcrumbs.astro'
+import ContinueReading from '@/components/ContinueReading.astro'
 import PageHead from '@/components/page-head.astro'
 import PaginationComponent from '@/components/ui/pagination'
 import { SITE } from '@/consts'
@@ -44,6 +45,8 @@ const years = Object.keys(postsByYear).sort((a, b) => parseInt(b) - parseInt(a))
     ]}
   />
   <h1 class="text-6xl font-black"> Blog</h1>
+
+  {page.currentPage === 1 && <ContinueReading />}
 
   <div class="flex min-h-[calc(100vh-36rem)] flex-col gap-y-8">
     {

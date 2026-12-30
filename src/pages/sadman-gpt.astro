@@ -1,0 +1,14 @@
+---
+import PageHead from '@/components/page-head.astro'
+import SadmanGptChat from '@/components/SadmanGptChat.astro'
+import Layout from '@/layouts/layout.astro'
+---
+
+<Layout class="max-w-6xl">
+  <PageHead
+    slot="head"
+    title="SadmanGPT"
+    description="Ask questions about Sadman's blog and get AI answers with citations from his posts."
+  />
+  <SadmanGptChat />
+</Layout>

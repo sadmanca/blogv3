@@ -3,6 +3,7 @@ import Breadcrumbs from '@/components/breadcrumbs.astro'
 import Link from '@/components/link.astro'
 import PostHead from '@/components/post-head.astro'
 import PostNavigation from '@/components/post-navigation.astro'
+import ReadingProgress from '@/components/ReadingProgress.astro'
 import RelatedPosts from '@/components/related-posts.astro'
 import SubpostsHeader from '@/components/subposts-header.astro'
 import SubpostsSidebar from '@/components/subposts-sidebar.astro'
@@ -17,6 +18,7 @@ import {
   getCombinedReadingTime,
   getParentId,
   getParentPost,
+  getPostReadingMinutes,
   getPostReadingTime,
   getSubpostCount,
   getTOCSections,
@@ -55,6 +57,7 @@ const subpostCount = !isCurrentSubpost
   ? await getSubpostCount(currentPostId)
   : 0
 const postReadingTime = await getPostReadingTime(currentPostId)
+const postReadingMinutes = await getPostReadingMinutes(currentPostId)
 const combinedReadingTime =
   hasChildPosts && !isCurrentSubpost
     ? await getCombinedReadingTime(currentPostId)
@@ -91,6 +94,11 @@ const thumb = getThumbnailColors(post.data);
       style="width: 100%; transform: translate3d(-100%, 0, 0); transform-origin: left center;"
     ></div>
   </div>
+  <ReadingProgress
+    postId={currentPostId}
+    title={post.data.title}
+    minutes={postReadingMinutes}
+  />
   
   <PostHead slot="head" post={post} />
   {

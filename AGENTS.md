@@ -59,7 +59,40 @@ Get-Process | Sort-Object WorkingSet64 -Descending |
   - `cf deploy --prebuilt --dry-run` — validate the deployment without auth
   - `cf workers versions create --prebuilt --preview-alias <alias> --tag <tag> --message <msg>` — upload a preview Version + Preview URL **without** touching production traffic
   - `cf workers deployments list --worker blogv3` — check live production deployment
-- `.env` is gitignored; copy `.env.example` to recreate it. It holds `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI`, optional `TRAKT_CLIENT_SECRET`, and `TRAKT_KV_NAMESPACE_ID`. Goodreads retired RSS feeds in Oct 2026: `src/content.config.ts` tries the RSS loader first, then falls back to `src/data/goodreads-snapshot.json` and `public/goodreads-covers/` (no credentials needed).
+- `.env` is gitignored; copy `.env.example` to recreate it. It holds `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI`, optional `TRAKT_CLIENT_SECRET`, `TRAKT_KV_NAMESPACE_ID`, and (for build-time Workers AI embeddings) `WORKERS_AI_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`. Goodreads retired RSS feeds in Oct 2026: `src/content.config.ts` tries the RSS loader first, then falls back to `src/data/goodreads-snapshot.json` and `public/goodreads-covers/` (no credentials needed).
+
+## Build-time integrations & generated outputs
+
+Four integrations run in `astro:config:setup` on every `astro check`/`astro build` (wired in `astro.config.ts`). All outputs are gitignored:
+
+- **`zbsearch-index`** (`scripts/zbsearch-index.mjs`) → `public/zbsearch-index.json` + `public/zbsearch-static/` (search index, 214 records).
+- **`lqip-map`** (`scripts/lqip-map.mjs`) → `src/generated/lqip-map.json` (73 images).
+- **`related-posts`** (`scripts/related-posts.mjs`) → `src/generated/related-posts.json`; Workers AI embeddings cached in KV key `related-posts-v1`.
+- **`og-cards`** (`scripts/og-cards.mjs`) → 27 PNG cards (26 posts + `site.png`) at 1200×630 in `public/og/`, served at `/og/<slug>.png` (`/og/site.png` for non-post pages), referenced as absolute `og:image`/`twitter:image` in `src/components/post-head.astro` + `page-head.astro`. Rendered with `satori` + `@resvg/resvg-js` using the committed fonts in `scripts/og-fonts/` and icons from `scripts/lib/icons.mjs` (lucide/tabler/simple-icons/clarity, shared with the build-time `/link-previews.json` endpoint). Render manifest/cache lives in `.cache/og-cards.json` keyed by content hash — cached cards are skipped; editing templates/titles regenerates only affected cards. OG cards show title, description, tags, reading time, date, and thumbnail icon. `/og/*` is cached via `public/_headers`.
+- **`sadman-gpt-index`** (`scripts/sadman-gpt-index.mjs`) → `public/sadman-gpt-index.json`: ~236 chunks from all posts + the About page, each with an int8-quantized 768-dim `@cf/google/embeddinggemma-2` vector (normalized, base64) and section anchor. Embeddings are cached in KV key `sadman-gpt-index-v1` keyed by sha256(model+dimensions+document), written via the shared `cf` helpers in `scripts/lib/trakt-auth.mjs`; KV read/write failures and missing Workers AI credentials (`WORKERS_AI_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID`) only emit warnings and fall back to keyword-only retrieval (`embeddingMode: 'keyword'`). Adding/editing posts only embeds the changed chunks. Build log line: `[sadman-gpt-index] Generated SadmanGPT index (...)`.
+
+`satori` and `@resvg/resvg-js` are devDependencies (keep `bun.lock` and `package-lock.json` in sync). Note `astro check` also runs all the config:setup generators, which is why it takes ~1–3 min.
+
+## Cloudflare Worker bindings & runtime routes
+
+`cloudflare.config.ts` defines worker `blogv3` (`compatibilityDate: 2026-09-23`):
+
+- `AI: bindings.ai({ dev: { remote: true } })` — Workers AI binding used by `POST /api/sadman-gpt` (remote proxy in local dev/preview requires `cf` auth).
+- `RATE_LIMITER: bindings.rateLimit({ namespace: '20261229', simple: { limit: 6, period: 60 } })` — 6 requests / 60 s per IP (`cf-connecting-ip`) for SadmanGPT; namespace id must stay unique per account/worker. If the binding is missing the route degrades gracefully (logs a warning, no limit); if Workers Builds rejects the binding config, remove it and add a KV/in-memory fallback.
+- `SESSION` KV (sessions) and `ASSETS` (static assets) are added by `@astrojs/cloudflare` v15.
+
+Non-prerendered route: `src/pages/api/sadman-gpt.ts` (`prerender = false`, POST-only, OPTIONS/other via `ALL`). It validates JSON `{ messages: [{ role: 'user'|'assistant', content }] }` (≤24 messages, ≤4000 chars each, ≤14000 total), checks same-origin, rate-limits, lazy-loads `/sadman-gpt-index.json` through `env.ASSETS` (falls back to `fetch`), embeds the query with `@cf/google/embeddinggemma-2` using prefix `task: search result | query: `, retrieves top 6 chunks (max 2 per post, semantic + keyword hybrid), and streams SSE events `sources`, `token`, `error`, `done`. Primary model `@cf/zai-org/glm-4.7-flash` (`chat_template_kwargs: { enable_thinking: false }`), fallback `@cf/ibm-granite/granite-4.0-h-micro`; if no chunks match it answers without calling the LLM. The frontend is `src/pages/sadman-gpt.astro` + `src/components/SadmanGptChat.astro` (`/sadman-gpt/`, accepts `?q=` to auto-ask; history in localStorage `sadman-gpt-conversations-v1`). Header "Ask AI" link + More dropdown item + search palette link to it.
+
+Other static endpoints/pages added:
+
+- `GET /feed.json` (`src/pages/feed.json.ts`) — JSON Feed 1.1, full `content_html` + `content_text`, OG `image`/`banner_image`, tags, authors.
+- `GET /rss.xml` (`src/pages/rss.xml.ts`) — full content in `content:encoded`, categories, `dc:creator`, `atom:link`, image, language/lastBuildDate/generator/copyright, stylesheet PI `/rss.xsl`.
+- `GET /rss.xsl` (`public/rss.xsl`) — pretty browser stylesheet for the RSS feed.
+- `src/lib/feed.ts` renders full post HTML through `experimental_AstroContainer` with the MDX + React server renderers (`@astrojs/mdx/server.js`, `@astrojs/react/server.js`), absolutizes `href`/`src`/`srcset`/`poster`/`action` URLs to `https://sadman.ca/...`, and caches rendered HTML in-process. It warns `[feed] could not render full content for <id>` and falls back to the description if rendering fails — check build logs for `[feed]` warnings.
+- `GET /link-previews.json` (`src/pages/link-previews.json.ts`) — title/description/date/readTime/icon/colors for all posts; fetched lazily on first hover by `src/scripts/controllers/link-previews.ts` (hover/focus card on internal `/blog/...` links inside `article.prose`; client never imports server-only icon modules).
+- Redirects in `astro.config.ts`: `/feed`, `/feed.xml`, `/rss` → `/rss.xml`; `/jsonfeed` → `/feed.json`.
+
+Reading progress: `src/components/ReadingProgress.astro` + `src/scripts/controllers/reading-progress.ts` (post HUD ring/percent/time left/current section, resume pill, continue-reading cards on `/` and `/blog/` page 1) store entries in localStorage key `sadman:reading-progress:v1` (entries expire after 30 days; completed at ≥97% are removed). `scroll-progress.ts` skips its old bar when `#reading-progress` exists. Search palette (`SearchDialog.astro`) embeds `/search-command-data` JSON (all post titles/URLs) for random-post navigation and lists quick commands on empty input / `>filter`; normal results append an "Ask SadmanGPT: query" link. Cross-links between posts are curated inline markdown links in `src/content/blog/*/index.mdx` using frontmatter slugs (`/blog/<slug>/`) — keep new ones contextual and verify slugs exist.
 
 ## Trakt OAuth & build secrets (Cloudflare KV-backed)
 
@@ -93,7 +126,7 @@ Cloudflare Workers Builds is connected to GitHub repo `sadmanca/blogv3`; pushing
 
 - Build config is identified by the Worker tag **`b4d91792bf8a4d578d2eb1cbcaee6450`** (shown as `blogv3` in the dashboard). `cf builds workers get blogv3` 404s — always use the tag.
 - Production settings: branch `main`, root `/`, build command `bun run build` (`astro check && astro build`), deploy command **`npx cf deploy --prebuilt`** (updated for Astro 7 / adapter v15), build caching enabled, Node 24.22.1 (matches `.node-version`).
-- Build env vars configured: `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI=https://sadman.ca/callback`, `TRAKT_KV_NAMESPACE_ID=dea50d8b767f45db819c1cde8f2526db` (`GOODREADS_URL` is legacy/unused). No extra `CLOUDFLARE_API_TOKEN` is needed in build vars: Workers Builds injects its auto-generated build API token (Workers Scripts edit, **Workers KV Storage edit**, R2 edit, Workers Routes edit), which is used by both `cf kv` in the Trakt helper and `npx cf deploy --prebuilt`.
+- Build env vars configured: `TMDB_API_KEY`, `TRAKT_CLIENT_ID`, `TRAKT_REDIRECT_URI=https://sadman.ca/callback`, `TRAKT_KV_NAMESPACE_ID=dea50d8b767f45db819c1cde8f2526db`, `CLOUDFLARE_ACCOUNT_ID`, and `WORKERS_AI_API_TOKEN` (secret; Workers AI Read — used by the SadmanGPT index + related-posts embeddings, same KV namespace as Trakt) (`GOODREADS_URL` is legacy/unused). No extra `CLOUDFLARE_API_TOKEN` is needed in build vars: Workers Builds injects its auto-generated build API token (Workers Scripts edit, **Workers KV Storage edit**, R2 edit, Workers Routes edit), which is used by both `cf kv` in the Trakt/SadmanGPT helpers and `npx cf deploy --prebuilt`. Note the Workers Builds token needs Workers KV Storage edit for the SadmanGPT embedding cache (`sadman-gpt-index-v1`) as well; if it lacks it, the build warns and falls back to keyword retrieval without failing.
 - Previews are disabled (`previews_enabled: false`); for a preview URL, build locally and run `cf workers versions create --prebuilt --preview-alias <alias> --tag <tag> --message <msg>`.
 - Wrangler CLI has no Workers Builds commands and its OAuth token gets a 403 from the Builds API. Use the **`cf` CLI** (`npm i -g cf`, version 1.4.0 installed; separate auth via `cf auth login`):
   - `cf builds workers get b4d91792bf8a4d578d2eb1cbcaee6450` — inspect build settings/env vars

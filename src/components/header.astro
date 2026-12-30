@@ -38,6 +38,15 @@ const currentPath = url.pathname
           ))
         }
       </nav>
+      <Link
+        href="/sadman-gpt/"
+        class="flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg p-1.5 text-sm text-foreground/65 transition-colors hover:bg-tertiary/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tertiary/40"
+        title="SadmanGPT (AI)"
+        aria-label="Ask SadmanGPT"
+      >
+        <Icon name="lucide:sparkles" class="size-4" />
+        <span class="hidden md:inline">Ask AI</span>
+      </Link>
       <button
         type="button"
         id="search-open"

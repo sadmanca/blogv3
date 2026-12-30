@@ -29,7 +29,8 @@ function initScrollToTop(signal: AbortSignal) {
 
 function initProgressBar(signal: AbortSignal) {
   const progressBar = document.getElementById('scroll-progress-bar')
-  if (!progressBar) return
+  // Post pages use the article-aware reading progress controller instead.
+  if (!progressBar || document.getElementById('reading-progress')) return
 
   // Cache DOM measurements to avoid repeated reflows
   let docHeight = 0

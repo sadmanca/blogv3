@@ -3,7 +3,9 @@ import Link from '@/components/link.astro'
 import { Icon } from '@twodft/astro-icon/components'
 
 // Define menu items for easy maintenance and expansion
-const menuItems = [
+const menuItems: { label: string; href: string; icon: string; random?: boolean }[] = [
+  { label: 'SadmanGPT', href: '/sadman-gpt/', icon: 'lucide:sparkles' },
+  { label: 'Random post', href: '#', icon: 'lucide:shuffle', random: true },
   { label: 'Uses', href: '/uses/', icon: 'lucide:laptop' },
   { label: 'Reading', href: '/reading/', icon: 'lucide:book' },
   { label: 'PEY', href: '/blog/pey-coop-jobs-at-uoft/', icon: 'lucide:briefcase' },
@@ -33,6 +35,7 @@ const menuItems = [
       <div class="block">
         <Link 
           href={item.href}
+          data-random-post={item.random ? '' : undefined}
           class="flex items-center transition-colors duration-300 ease-in-out hover:bg-accent hover:text-accent-foreground px-2 py-1.5 text-sm rounded-sm w-full"
         >
           <Icon name={item.icon} class="mr-2 size-4" />

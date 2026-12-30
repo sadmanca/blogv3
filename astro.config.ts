@@ -2,7 +2,9 @@ import { defineConfig, passthroughImageService } from 'astro/config'
 import cloudflare from '@astrojs/cloudflare'
 import { napiImageService } from '@astrojs/image-napi'
 import { generateLqipMap } from './scripts/lqip-map.mjs'
+import { generateOgCards } from './scripts/og-cards.mjs'
 import { generateRelatedPosts } from './scripts/related-posts.mjs'
+import { generateSadmanGptIndex } from './scripts/sadman-gpt-index.mjs'
 
 import mdx from '@astrojs/mdx'
 import react from '@astrojs/react'
@@ -44,6 +46,34 @@ function zbsearchIndexIntegration() {
         const result = await generateZbsearchIndex()
         logger.info(
           `Generated ZBSearch index (${result.records} records, ${result.staticFiles} static files)`,
+        )
+      },
+    },
+  }
+}
+
+function ogCardsIntegration() {
+  return {
+    name: 'og-cards',
+    hooks: {
+      'astro:config:setup': async ({ logger }: { logger: { info: (message: string) => void } }) => {
+        const result = await generateOgCards()
+        logger.info(
+          `Generated OG cards (${result.total} total; ${result.generated} generated, ${result.cached} cached)`,
+        )
+      },
+    },
+  }
+}
+
+function sadmanGptIndexIntegration() {
+  return {
+    name: 'sadman-gpt-index',
+    hooks: {
+      'astro:config:setup': async ({ logger }: { logger: { info: (message: string) => void } }) => {
+        const result = await generateSadmanGptIndex()
+        logger.info(
+          `Generated SadmanGPT index (${result.posts} posts, ${result.chunks} chunks; ${result.embedded} embedded, ${result.cached} cached${result.fallback ? ', keyword fallback' : ''})`,
         )
       },
     },
@@ -114,6 +144,8 @@ export default defineConfig({
   integrations: [
     zbsearchIndexIntegration(),
     lqipIntegration(),
+    ogCardsIntegration(),
+    sadmanGptIndexIntegration(),
     relatedPostsIntegration(),
     mdx(),
     react(),
@@ -216,6 +248,10 @@ export default defineConfig({
 
     '/categories': '/tags',
     '/archives': '/blog',
+    '/feed': '/rss.xml',
+    '/feed.xml': '/rss.xml',
+    '/rss': '/rss.xml',
+    '/jsonfeed': '/feed.json',
 
     '/magellan-101/': '/blog/uoft-ece-upper-year-course-reviews/',
 

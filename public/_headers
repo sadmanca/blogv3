@@ -10,3 +10,11 @@
   Cache-Control: public, max-age=604800, must-revalidate
 /static/*
   Cache-Control: public, max-age=604800, must-revalidate
+/og/*
+  Cache-Control: public, max-age=604800, must-revalidate
+/feed.json
+  Content-Type: application/feed+json; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
+/rss.xml
+  Content-Type: application/rss+xml; charset=utf-8
+  Cache-Control: public, max-age=0, must-revalidate
