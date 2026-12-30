@@ -5,10 +5,20 @@
   import mediumZoom, { type Zoom } from 'medium-zoom'
 
   const ZOOM_IMAGE_SELECTOR = 'img.zoom-image'
+  type ZoomSourceStatus = 'loading' | 'loaded' | 'error'
+  type RestoreState = {
+    image: HTMLImageElement
+    srcAttr: string | null
+    srcset: string | null
+    sizes: string | null
+    zoomSrcAttr: string | null
+  }
 
   let zoom: Zoom | null = null
   let closeButton: HTMLButtonElement | null = null
+  let pendingRestore: RestoreState | null = null
   const preloadedSources = new Set<string>()
+  const sourceStatus = new Map<string, ZoomSourceStatus>()
 
   function getZoomMargin() {
     const shortestSide = Math.min(window.innerWidth, window.innerHeight)
@@ -20,13 +30,145 @@
   function preloadZoomSource(target: EventTarget | null) {
     if (!(target instanceof Element)) return
     const image = target.closest<HTMLImageElement>(ZOOM_IMAGE_SELECTOR)
-    const src = image?.dataset.zoomSrc
+    const src = image?.dataset.zoomHires
     if (!src || preloadedSources.has(src)) return
 
     preloadedSources.add(src)
+    sourceStatus.set(src, 'loading')
     const preload = new Image()
     preload.decoding = 'async'
+    preload.onload = () => sourceStatus.set(src, 'loaded')
+    preload.onerror = () => sourceStatus.set(src, 'error')
     preload.src = src
+  }
+
+  function restorePendingImage() {
+    const pending = pendingRestore
+    if (!pending) return
+    pendingRestore = null
+    const { image, srcAttr, srcset, sizes, zoomSrcAttr } = pending
+    if (!image.isConnected) return
+    if (srcAttr === null) image.removeAttribute('src')
+    else image.setAttribute('src', srcAttr)
+    if (srcset === null) image.removeAttribute('srcset')
+    else image.setAttribute('srcset', srcset)
+    if (sizes === null) image.removeAttribute('sizes')
+    else image.setAttribute('sizes', sizes)
+    if (zoomSrcAttr === null) image.removeAttribute('data-zoom-src')
+    else image.setAttribute('data-zoom-src', zoomSrcAttr)
+  }
+
+  function openAtNativeResolution(instance: Zoom, image: HTMLImageElement) {
+    // Legacy data-zoom-src paths on older posts can point at unbuilt content
+    // assets; ignore them and let medium-zoom use the responsive image source.
+    const original: RestoreState = {
+      image,
+      srcAttr: image.getAttribute('src'),
+      srcset: image.getAttribute('srcset'),
+      sizes: image.getAttribute('sizes'),
+      zoomSrcAttr: image.getAttribute('data-zoom-src'),
+    }
+    image.removeAttribute('data-zoom-src')
+    pendingRestore = original
+    Promise.resolve(instance.open({ target: image })).finally(() => {
+      restorePendingImage()
+    })
+  }
+
+  function openWithHighRes(instance: Zoom, image: HTMLImageElement, hiRes: string) {
+    const original: RestoreState = {
+      image,
+      srcAttr: image.getAttribute('src'),
+      srcset: image.getAttribute('srcset'),
+      sizes: image.getAttribute('sizes'),
+      zoomSrcAttr: image.getAttribute('data-zoom-src'),
+    }
+    image.removeAttribute('data-zoom-src')
+    let settled = false
+
+    const cleanup = () => {
+      image.removeEventListener('load', onLoad)
+      image.removeEventListener('error', onError)
+    }
+
+    const fallback = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      restorePendingImage()
+      // Put the original sources back before opening at native resolution.
+      if (original.srcAttr === null) image.removeAttribute('src')
+      else image.setAttribute('src', original.srcAttr)
+      if (original.srcset === null) image.removeAttribute('srcset')
+      else image.setAttribute('srcset', original.srcset)
+      if (original.sizes === null) image.removeAttribute('sizes')
+      else image.setAttribute('sizes', original.sizes)
+      if (original.zoomSrcAttr === null) image.removeAttribute('data-zoom-src')
+      else image.setAttribute('data-zoom-src', original.zoomSrcAttr)
+      openAtNativeResolution(instance, image)
+    }
+
+    const onLoad = () => {
+      if (settled) return
+      settled = true
+      cleanup()
+      pendingRestore = original
+      Promise.resolve(instance.open({ target: image })).finally(() => {
+        restorePendingImage()
+      })
+    }
+    const onError = () => fallback()
+
+    image.addEventListener('load', onLoad)
+    image.addEventListener('error', onError)
+    image.removeAttribute('srcset')
+    image.removeAttribute('sizes')
+    image.setAttribute('src', hiRes)
+  }
+
+  function handleZoomImageClick(event: MouseEvent) {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return
+    }
+
+    const target = event.target
+    if (!(target instanceof Element)) return
+    const image = target.closest<HTMLImageElement>(ZOOM_IMAGE_SELECTOR)
+    if (!image) return
+
+    // Clicks on the opened clone are handled by medium-zoom itself (closes it).
+    if (
+      image.classList.contains('medium-zoom-image--opened') ||
+      document.body.classList.contains('medium-zoom--opened')
+    ) {
+      return
+    }
+
+    const instance = zoom
+    if (!instance) return
+
+    // Grid covers/posters can sit inside legacy anchors; zooming should win.
+    event.preventDefault()
+    event.stopPropagation()
+
+    const hiRes = image.dataset.zoomHires
+    const canUseHiRes =
+      Boolean(hiRes) &&
+      sourceStatus.get(hiRes!) !== 'error' &&
+      hiRes !== image.getAttribute('src')
+
+    if (canUseHiRes && hiRes) {
+      openWithHighRes(instance, image, hiRes)
+    } else {
+      openAtNativeResolution(instance, image)
+    }
   }
 
   function ensureCloseButton() {
@@ -53,6 +195,7 @@
   function cleanupZoom() {
     const instance = zoom
     zoom = null
+    restorePendingImage()
 
     if (instance) {
       try {
@@ -116,11 +259,13 @@
       instance.on('close', () => {
         if (zoom !== instance) return
         document.documentElement.classList.remove('medium-zoom-open')
+        restorePendingImage()
       })
 
       instance.on('closed', () => {
         if (zoom !== instance) return
         document.documentElement.classList.remove('medium-zoom-open')
+        restorePendingImage()
         if (closeButton && document.activeElement === closeButton) {
           closeButton.blur()
         }
@@ -144,6 +289,11 @@
     passive: true,
   })
   document.addEventListener('focusin', (event) => preloadZoomSource(event.target), true)
+
+  // Capture zoom-image clicks before medium-zoom's own bubble handler so grid
+  // images inside links zoom instead of navigating, and high-res sources are
+  // swapped in before opening.
+  document.addEventListener('click', handleZoomImageClick, true)
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initZoom, { once: true })

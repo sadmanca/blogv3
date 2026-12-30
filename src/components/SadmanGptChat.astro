@@ -93,6 +93,17 @@ const suggestions = [
       ></div>
     </div>
 
+    <button
+      type="button"
+      class="sg-jump-bottom"
+      data-sg-jump-bottom
+      aria-label="Jump to latest message"
+      hidden
+    >
+      <Icon name="lucide:arrow-down" class="size-3.5" />
+      <span>Latest</span>
+    </button>
+
     <form class="sg-composer" data-sg-form>
       <div class="sg-composer-box">
         <textarea
@@ -441,7 +452,7 @@ const suggestions = [
   function renderSources(sources: Source[]): HTMLElement {
     const wrap = document.createElement('div')
     wrap.className = 'sg-sources'
-    const label = document.createElement('div')
+    const label = document.createElement('span')
     label.className = 'sg-sources-label'
     label.textContent = sources.length === 1 ? 'Source' : 'Sources'
     wrap.append(label)
@@ -453,26 +464,51 @@ const suggestions = [
       link.className = 'sg-source'
       link.href = source.url
       link.dataset.astroPrefetch = 'false'
+      const hasSection = Boolean(source.section && source.section !== 'Overview')
+      link.title = hasSection ? `${source.title} — ${source.section}` : source.title
+      link.setAttribute(
+        'aria-label',
+        `${source.title}${hasSection ? `, ${source.section}` : ''} (source ${source.n})`,
+      )
       const num = document.createElement('span')
       num.className = 'sg-source-num'
       num.textContent = String(source.n)
-      const text = document.createElement('span')
-      text.className = 'sg-source-text'
       const title = document.createElement('span')
       title.className = 'sg-source-title'
       title.textContent = source.title
-      text.append(title)
-      if (source.section && source.section !== 'Overview') {
-        const section = document.createElement('span')
-        section.className = 'sg-source-section'
-        section.textContent = source.section
-        text.append(section)
-      }
-      link.append(num, text)
+      link.append(num, title)
       list.append(link)
     }
     wrap.append(list)
     return wrap
+  }
+
+  function setErrorMessage(
+    assistantEl: HTMLElement,
+    message: string,
+    index: number,
+    retryable = index === messages.length - 1,
+  ) {
+    const bodyEl = el<HTMLElement>(assistantEl, '.sg-assistant-body')
+    if (!bodyEl) return
+    let errorEl = el<HTMLElement>(assistantEl, '.sg-msg-error')
+    if (!errorEl) {
+      errorEl = document.createElement('div')
+      errorEl.className = 'sg-msg-error'
+      bodyEl.append(errorEl)
+    }
+    errorEl.replaceChildren()
+    const text = document.createElement('span')
+    text.textContent = message
+    errorEl.append(text)
+    if (retryable) {
+      const retry = document.createElement('button')
+      retry.type = 'button'
+      retry.className = 'sg-retry-btn'
+      retry.dataset.sgRetry = String(index)
+      retry.textContent = 'Try again'
+      errorEl.append(retry)
+    }
   }
 
   function createMessageElement(
@@ -508,14 +544,25 @@ const suggestions = [
       content.innerHTML = renderMarkdown(message.content, message.sources)
     } else if (isStreaming) {
       content.innerHTML =
-        '<span class="sg-thinking" data-sg-thinking><span class="sg-dots"><i></i><i></i><i></i></span> Searching the blog…</span>'
+        '<span class="sg-thinking" data-sg-thinking><span class="sg-dots"><i></i><i></i><i></i></span><span data-sg-thinking-label>Searching the blog…</span></span>'
     }
 
     if (message.error) {
+      body.append(content)
       const error = document.createElement('div')
       error.className = 'sg-msg-error'
-      error.textContent = message.error
-      body.append(content, error)
+      const errorText = document.createElement('span')
+      errorText.textContent = message.error
+      error.append(errorText)
+      if (!isStreaming && index === messages.length - 1) {
+        const retry = document.createElement('button')
+        retry.type = 'button'
+        retry.className = 'sg-retry-btn'
+        retry.dataset.sgRetry = String(index)
+        retry.textContent = 'Try again'
+        error.append(retry)
+      }
+      body.append(error)
     } else {
       body.append(content)
     }
@@ -553,11 +600,20 @@ const suggestions = [
       container.append(createMessageElement(message, index, false))
     })
     updateEmptyState(root)
+    syncJumpButton(root)
   }
 
   function updateEmptyState(root: HTMLElement) {
     const empty = el<HTMLElement>(root, '[data-sg-empty]')
     if (empty) empty.hidden = messages.length > 0
+  }
+
+  function syncJumpButton(root: HTMLElement) {
+    const button = el<HTMLButtonElement>(root, '[data-sg-jump-bottom]')
+    if (!button) return
+    const scroller = el<HTMLElement>(root, '[data-sg-scroll]')
+    const hasOverflow = scroller ? scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight > 160 : false
+    button.hidden = messages.length === 0 || stickToBottom || !hasOverflow
   }
 
   function scrollToBottom(root: HTMLElement, force = false) {
@@ -566,6 +622,7 @@ const suggestions = [
     if (force || stickToBottom) {
       scroller.scrollTop = scroller.scrollHeight
     }
+    syncJumpButton(root)
   }
 
   function setStreamingUi(root: HTMLElement, active: boolean) {
@@ -580,6 +637,7 @@ const suggestions = [
       root.classList.toggle('is-streaming', active)
     }
     syncSendButton(root)
+    syncJumpButton(root)
   }
 
   function syncSendButton(root: HTMLElement) {
@@ -671,12 +729,14 @@ const suggestions = [
     const contentEl = el<HTMLElement>(assistantEl, '[data-sg-content]')
     const sourcesHost = el<HTMLElement>(assistantEl, '[data-sg-sources-host]')
     let renderScheduled = false
+    let renderFrame = 0
+    let finished = false
     const scheduleRender = () => {
-      if (renderScheduled) return
+      if (renderScheduled || finished) return
       renderScheduled = true
-      requestAnimationFrame(() => {
+      renderFrame = requestAnimationFrame(() => {
         renderScheduled = false
-        if (!contentEl) return
+        if (finished || !contentEl) return
         if (assistantMessage.content) {
           contentEl.innerHTML = renderMarkdown(assistantMessage.content, assistantMessage.sources)
           contentEl.classList.add('is-streaming')
@@ -727,6 +787,11 @@ const suggestions = [
           assistantMessage.sources = event.sources
           if (sourcesHost && event.sources.length > 0) {
             sourcesHost.replaceChildren(renderSources(event.sources))
+            const label = el<HTMLElement>(assistantEl, '[data-sg-thinking-label]')
+            if (label) {
+              const count = event.sources.length
+              label.textContent = `Reading ${count} source${count === 1 ? '' : 's'}…`
+            }
           }
           scheduleRender()
         } else if (event.type === 'token' && typeof event.text === 'string') {
@@ -773,13 +838,7 @@ const suggestions = [
           : 'SadmanGPT returned an empty answer. Please try again.'
       }
       if (assistantMessage.error) {
-        let errorEl = el<HTMLElement>(assistantEl, '.sg-msg-error')
-        if (!errorEl) {
-          errorEl = document.createElement('div')
-          errorEl.className = 'sg-msg-error'
-          el<HTMLElement>(assistantEl, '.sg-assistant-body')?.append(errorEl)
-        }
-        errorEl.textContent = assistantMessage.error
+        setErrorMessage(assistantEl, assistantMessage.error, assistantIndex)
       }
     } catch (error) {
       const aborted = (error as { name?: string })?.name === 'AbortError'
@@ -799,16 +858,14 @@ const suggestions = [
         assistantMessage.error = 'Stopped generating.'
       }
       if (assistantMessage.error) {
-        const bodyEl = el<HTMLElement>(assistantEl, '.sg-assistant-body')
-        let errorEl = el<HTMLElement>(assistantEl, '.sg-msg-error')
-        if (!errorEl && bodyEl) {
-          errorEl = document.createElement('div')
-          errorEl.className = 'sg-msg-error'
-          bodyEl.append(errorEl)
-        }
-        if (errorEl) errorEl.textContent = assistantMessage.error
+        setErrorMessage(assistantEl, assistantMessage.error, assistantIndex)
       }
     } finally {
+      // Stop any queued streaming frame so it cannot re-add the cursor class
+      // (or extra content) after the answer is finalized/aborted.
+      finished = true
+      if (renderScheduled && renderFrame) cancelAnimationFrame(renderFrame)
+      renderScheduled = false
       if (abortController === controller) abortController = null
       setStreamingUi(root, false)
       syncActiveConversation()
@@ -833,7 +890,9 @@ const suggestions = [
         el<HTMLElement>(assistantEl, '.sg-assistant-body')?.append(actions)
       }
       scrollToBottom(root)
-      el<HTMLTextAreaElement>(root, '[data-sg-input]')?.focus({ preventScroll: true })
+      if (window.matchMedia('(pointer: fine)').matches) {
+        el<HTMLTextAreaElement>(root, '[data-sg-input]')?.focus({ preventScroll: true })
+      }
     }
   }
 
@@ -879,6 +938,7 @@ const suggestions = [
       () => {
         if (!scroller) return
         stickToBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 140
+        syncJumpButton(root)
       },
       { passive: true },
     )
@@ -886,6 +946,27 @@ const suggestions = [
     root.addEventListener('click', (event) => {
       const target = event.target
       if (!(target instanceof Element)) return
+
+      if (target.closest('[data-sg-jump-bottom]')) {
+        stickToBottom = true
+        scrollToBottom(root, true)
+        return
+      }
+
+      const retryBtn = target.closest<HTMLButtonElement>('[data-sg-retry]')
+      if (retryBtn) {
+        if (streaming) return
+        const index = Number(retryBtn.dataset.sgRetry)
+        const failed = messages[index]
+        const user = messages[index - 1]
+        if (index === messages.length - 1 && failed?.role === 'assistant' && failed.error && user?.role === 'user') {
+          const prompt = user.content
+          messages.splice(index - 1, 2)
+          renderAllMessages(root)
+          void sendMessage(root, prompt)
+        }
+        return
+      }
 
       const suggest = target.closest<HTMLElement>('[data-sg-suggest]')
       if (suggest) {

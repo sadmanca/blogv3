@@ -1,0 +1,96 @@
+---
+import StoriesTray from '@/components/StoriesTray.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { getStories } from '@/lib/stories'
+import { Icon } from '@twodft/astro-icon/components'
+
+const stories = await getStories()
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Stories"
+    description="Instagram-style story highlights from Sadman's blog: books, movies, UofT dashboards, side projects, and more."
+  />
+
+  <section class="st-page-hero" aria-labelledby="st-page-title">
+    <span class="st-page-kicker">
+      <span class="st-live-dot" aria-hidden="true" />
+      Stories
+    </span>
+    <h1 id="st-page-title" class="st-page-title">Small stories from the blog</h1>
+    <p class="st-page-desc">
+      Bite-sized visual highlights from sadman.ca — swipe through books, movies,
+      dashboards, and side projects. Each story ends with a link to the full post.
+    </p>
+    <div class="st-page-hints" aria-label="How stories work">
+      <span><Icon name="lucide:mouse-pointer-click" class="size-3.5" /> Tap a ring or card</span>
+      <span><Icon name="lucide:chevrons-left-right" class="size-3.5" /> Swipe or ← →</span>
+      <span><Icon name="lucide:hand" class="size-3.5" /> Hold to pause</span>
+      <span><Icon name="lucide:arrow-down" class="size-3.5" /> Pull down / Esc to close</span>
+    </div>
+  </section>
+
+  <StoriesTray stories={stories} variant="page" />
+
+  <section class="st-highlights" aria-labelledby="st-highlights-heading">
+    <div class="st-tray-head">
+      <div>
+        <h2 id="st-highlights-heading" class="st-tray-title">All stories</h2>
+        <p>{stories.length} highlights from the archive</p>
+      </div>
+    </div>
+
+    <div class="st-highlight-grid">
+      {
+        stories.map((story) => {
+          const cover =
+            story.slides.find((slide) => slide.type === 'image' && slide.fit === 'cover')?.src ??
+            story.slides.find((slide) => slide.type === 'image')?.src ??
+            story.slides[0]?.poster ??
+            story.slides[0]?.src
+          return (
+            <article
+              class="st-highlight-card"
+              style={`--st-tile-bg: ${story.colors.bgLight}; --st-tile-bg-dark: ${story.colors.bgDark}; --st-tile-icon: ${story.colors.iconLight}; --st-tile-icon-dark: ${story.colors.iconDark};`}
+            >
+              <a
+                class="st-highlight-main"
+                href={`/stories/?s=${story.id}`}
+                data-story-open={story.id}
+                data-astro-prefetch="false"
+                aria-label={`Play story: ${story.title}`}
+              >
+                <span class="st-highlight-media">
+                  {cover && <img src={cover} alt="" loading="lazy" decoding="async" />}
+                  <span class="st-highlight-play" aria-hidden="true">
+                    <Icon name="lucide:play" class="size-4" />
+                  </span>
+                  <span class="st-highlight-count">
+                    {story.slides.length} slide{story.slides.length === 1 ? '' : 's'}
+                  </span>
+                </span>
+                <span class="st-highlight-body">
+                  <span class="st-highlight-meta">
+                    {story.tag} · {story.readTime} read
+                  </span>
+                  <span class="st-highlight-title">{story.title}</span>
+                  <span class="st-highlight-desc">{story.description}</span>
+                </span>
+              </a>
+              <a
+                class="st-highlight-post"
+                href={story.postUrl}
+                data-astro-prefetch="false"
+              >
+                Read the post <span aria-hidden="true">→</span>
+              </a>
+            </article>
+          )
+        })
+      }
+    </div>
+  </section>
+</Layout>

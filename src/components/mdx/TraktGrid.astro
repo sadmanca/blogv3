@@ -124,11 +124,7 @@ function formatDate(dateString: any) {
     {
       items.map((item: TraktItem) => (
         <div class="grid-card flex flex-col items-center group">
-          <a
-            href={`https://www.imdb.com/title/${item.data.imdb}`}
-            class="h-36 w-24"
-            target="_blank"
-          >
+          <div class="h-36 w-24">
             <div class="relative h-full w-full transform transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-11">
               <div
                 class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900"
@@ -143,14 +139,15 @@ function formatDate(dateString: any) {
                 <Image
                   src={item.data.poster}
                   alt={item.data.title}
-                  class="mt-0 zoomable-image h-full w-full rounded-md object-cover"
+                  class="mt-0 zoomable-image zoom-image h-full w-full rounded-md object-cover"
                   title={`${item.data.title}`}
                   width={101}
                   height={150}
+                  data-zoom-hires={item.data.poster.replace('/w200/', '/w780/')}
                 />
               )}
             </div>
-          </a>
+          </div>
           <div class={`mt-${titleMarginTop} text-center`}>
             <a
               href={`https://www.imdb.com/title/${item.data.imdb}`}

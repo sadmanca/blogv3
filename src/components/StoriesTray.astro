@@ -1,0 +1,68 @@
+---
+import '@/styles/stories.css'
+import { Icon } from '@twodft/astro-icon/components'
+import type { PublicStory } from '@/lib/story-types'
+
+interface Props {
+  stories: PublicStory[]
+  variant?: 'home' | 'page'
+}
+
+const { stories, variant = 'home' } = Astro.props
+const headingId = variant === 'home' ? 'stories-heading' : 'stories-page-rings-heading'
+---
+
+{
+  stories.length > 0 && (
+    <section
+      class:list={['st-tray', `st-tray-${variant}`]}
+      data-stories-tray
+      aria-labelledby={headingId}
+    >
+      {variant === 'home' ? (
+        <div class="st-tray-head">
+          <div>
+            <h2 id={headingId} class="st-tray-title">
+              <span class="st-live-dot" aria-hidden="true" />
+              Stories
+            </h2>
+            <p>Visual highlights from the blog — tap a ring to watch.</p>
+          </div>
+          <a class="st-all-link" href="/stories/">
+            All stories <span aria-hidden="true">→</span>
+          </a>
+        </div>
+      ) : (
+        <h2 id={headingId} class="sr-only">
+          Stories
+        </h2>
+      )}
+
+      <div class="st-row" role="list" aria-label="Story highlights">
+        {stories.map((story) => (
+          <div class="st-ring-item" role="listitem">
+            <a
+              href={`/stories/?s=${story.id}`}
+              class="st-ring"
+              data-story-open={story.id}
+              data-astro-prefetch="false"
+              aria-label={`Open story: ${story.title}`}
+              title={story.title}
+              style={`--st-tile-bg: ${story.colors.bgLight}; --st-tile-bg-dark: ${story.colors.bgDark}; --st-tile-icon: ${story.colors.iconLight}; --st-tile-icon-dark: ${story.colors.iconDark};`}
+            >
+              <span class="st-ring-frame">
+                <span class="st-ring-avatar">
+                  <Icon name={story.icon.name} class="st-ring-icon" />
+                </span>
+              </span>
+              <span class="st-ring-label">{story.shortTitle}</span>
+              <span class="st-ring-tag">{story.tag}</span>
+            </a>
+          </div>
+        ))}
+      </div>
+
+      <script type="application/json" id="stories-data" set:html={JSON.stringify(stories)} />
+    </section>
+  )
+}

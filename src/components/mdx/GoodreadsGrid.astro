@@ -2,6 +2,9 @@
 import Image from '@/components/LqipImage.astro'
 import { getCollection } from 'astro:content'
 import { Icon } from '@twodft/astro-icon/components'
+import largeCoversData from '@/data/goodreads-large-covers.json'
+
+const largeCovers = ((largeCoversData as { covers?: Record<string, string> }).covers ?? {})
 
 type Book = {
   data: {
@@ -160,11 +163,7 @@ function shouldSkipOptimization(imageUrl: string) {
     {
       books.map((book) => (
         <div class="grid-card flex flex-col items-center group">
-          <a
-            href={`https://www.goodreads.com/book/show/${book.data.book_id}`}
-            class="h-36 w-24"
-            target="_blank"
-          >
+          <div class="h-36 w-24">
             <div class="relative h-full w-full transform transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-20">
               <div
                 class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900"
@@ -177,25 +176,27 @@ function shouldSkipOptimization(imageUrl: string) {
                 <img
                   src={book.data.book_medium_image_url}
                   alt={book.data.title ?? ''}
-                  class="-mt-0 zoomable-image h-full w-full rounded-md object-cover"
+                  class="-mt-0 zoomable-image zoom-image h-full w-full rounded-md object-cover"
                   title={`${book.data.title}`}
                   width={101}
                   height={150}
                   loading="lazy"
                   decoding="async"
+                  data-zoom-hires={largeCovers[book.data.book_id] ?? undefined}
                 />
               ) : (
                 <Image
                   src={book.data.book_medium_image_url}
                   alt={book.data.title ?? ''}
-                  class="-mt-0 zoomable-image h-full w-full rounded-md object-cover"
+                  class="-mt-0 zoomable-image zoom-image h-full w-full rounded-md object-cover"
                   title={`${book.data.title}`}
                   width={101}
                   height={150}
+                  data-zoom-hires={largeCovers[book.data.book_id] ?? undefined}
                 />
               )}
             </div>
-          </a>
+          </div>
           <div class={`mt-${titleMarginTop} text-center`}>
             <a
               href={`https://www.goodreads.com/book/show/${book.data.book_id}`}
