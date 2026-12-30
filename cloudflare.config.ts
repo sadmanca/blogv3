@@ -10,6 +10,7 @@ export default defineConfig({
         namespace: '20261229',
         simple: { limit: 6, period: 60 },
       }),
+      GUESTBOOK_KV: bindings.kv({ id: 'dea50d8b767f45db819c1cde8f2526db' }),
     },
   },
 })

@@ -1,3 +1,4 @@
+import * as guestbook from './guestbook'
 import * as katex from './katex'
 import * as linkPreviews from './link-previews'
 import * as mediaGrid from './media-grid'
@@ -24,6 +25,7 @@ export type Controller = {
  * controller on every page is safe.
  */
 const controllers: Controller[] = [
+  guestbook,
   tocSidebar,
   tocHeader,
   subpostsSidebar,

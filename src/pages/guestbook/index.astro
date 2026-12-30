@@ -1,0 +1,28 @@
+---
+import GuestbookApp from '@/components/GuestbookApp.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Guestbook"
+    description="Sign Sadman's visitor passport — leave a note, pick a stamp emblem, and see where other travelers checked in from."
+  />
+  <link
+    slot="head"
+    rel="alternate"
+    type="application/rss+xml"
+    title="Sadman's Guestbook (RSS)"
+    href="/guestbook/feed.xml"
+  />
+  <link
+    slot="head"
+    rel="alternate"
+    type="application/feed+json"
+    title="Sadman's Guestbook (JSON Feed)"
+    href="/guestbook/feed.json"
+  />
+  <GuestbookApp />
+</Layout>

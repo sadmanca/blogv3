@@ -14,9 +14,20 @@ declare module 'cloudflare:workers' {
     fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
   }
 
+  export interface KvBinding {
+    get: (key: string, type?: string) => Promise<unknown>
+    put: (key: string, value: string) => Promise<void>
+    list: (options?: {
+      prefix?: string
+      cursor?: string
+      limit?: number
+    }) => Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>
+  }
+
   export const env: {
     AI?: WorkersAiBinding
     RATE_LIMITER?: RateLimitBinding
     ASSETS?: AssetsBinding
+    GUESTBOOK_KV?: KvBinding
   }
 }

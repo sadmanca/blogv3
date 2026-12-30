@@ -1,0 +1,44 @@
+---
+import '@/styles/guestbook.css'
+import { Icon } from '@twodft/astro-icon/components'
+---
+
+<div id="guestbook-yearbook" class="gb-yearbook-root">
+  <header class="gb-yb-hero">
+    <div class="gb-yb-cover">
+      <div class="gb-cover-top">
+        <span class="gb-cover-chip">SADMAN.CA</span>
+        <span class="gb-cover-chip">GUESTBOOK YEARBOOK</span>
+      </div>
+      <div class="gb-cover-emblem gb-yb-emblem" aria-hidden="true">
+        <span class="gb-cover-emblem-ring"></span>
+        <Icon name="lucide:book-open" class="size-11" />
+      </div>
+      <h1 class="gb-cover-title">Guestbook Yearbook</h1>
+      <p class="gb-cover-sub">
+        A year of stamps, home ports, and hellos from travelers who stopped by
+        sadman.ca.
+      </p>
+      <div class="gb-yb-cover-actions">
+        <a class="gb-btn gb-btn-primary" href="/guestbook/#gb-sign">
+          <Icon name="lucide:stamp" class="size-4" />
+          Leave your stamp
+        </a>
+        <a class="gb-btn gb-btn-ghost-gold" href="/guestbook/">
+          <Icon name="lucide:arrow-left" class="size-4" />
+          Back to guestbook
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <div class="gb-yb-loading" data-gb-yb-loading aria-hidden="true">
+    <span></span><span></span><span></span>
+  </div>
+  <p class="gb-load-error" data-gb-yb-error hidden></p>
+
+  <div class="gb-yb-content" data-gb-yb-content hidden>
+    <div class="gb-yb-tabs" data-gb-yb-tabs role="tablist" aria-label="Yearbook years"></div>
+    <div class="gb-yb-body" data-gb-yb-body></div>
+  </div>
+</div>

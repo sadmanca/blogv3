@@ -252,6 +252,7 @@ export default defineConfig({
     '/feed.xml': '/rss.xml',
     '/rss': '/rss.xml',
     '/jsonfeed': '/feed.json',
+    '/passport': '/guestbook/',
 
     '/magellan-101/': '/blog/uoft-ece-upper-year-course-reviews/',
 

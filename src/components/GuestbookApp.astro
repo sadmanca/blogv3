@@ -1,0 +1,305 @@
+---
+import '@/styles/guestbook.css'
+import { Icon } from '@twodft/astro-icon/components'
+import { EMBLEMS, INKS } from '@/lib/guestbook-shared'
+---
+
+<div id="guestbook-app" class="gb-root">
+  <section class="gb-hero" aria-labelledby="gb-title">
+    <div class="gb-cover">
+      <div class="gb-cover-top">
+        <span class="gb-cover-chip">SADMAN.CA</span>
+        <span class="gb-cover-chip">VISITOR PASSPORT</span>
+      </div>
+      <div class="gb-cover-emblem" aria-hidden="true">
+        <span class="gb-cover-emblem-ring"></span>
+        <Icon name="lucide:stamp" class="size-11" />
+      </div>
+      <h1 id="gb-title" class="gb-cover-title">Visitor Passport</h1>
+      <p class="gb-cover-sub">
+        Every traveler who passes through sadman.ca gets a stamp. Leave yours in the
+        guestbook before you go.
+      </p>
+      <div class="gb-cover-mrz" aria-hidden="true">
+        <span>P&lt;SADM&lt;VISITOR&lt;&lt;&lt;GUESTBOOK&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</span>
+        <span>E&lt;PASSPORT&lt;&lt;SADMAN.CA&lt;&lt;OPEN&lt;2026&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;&lt;</span>
+      </div>
+    </div>
+
+    <div class="gb-hero-side">
+      <div class="gb-stats" aria-live="polite">
+        <div class="gb-stat">
+          <span class="gb-stat-value" data-gb-stat="total">—</span>
+          <span class="gb-stat-label">Stamps issued</span>
+        </div>
+        <div class="gb-stat">
+          <span class="gb-stat-value" data-gb-stat="places">—</span>
+          <span class="gb-stat-label">Home ports</span>
+        </div>
+        <div class="gb-stat">
+          <span class="gb-stat-value" data-gb-stat="reactions">—</span>
+          <span class="gb-stat-label">Visas collected</span>
+        </div>
+      </div>
+
+      <div class="gb-hero-actions">
+        <a class="gb-btn gb-btn-primary" href="#gb-sign">
+          <Icon name="lucide:stamp" class="size-4" />
+          Sign the guestbook
+        </a>
+        <a class="gb-btn" href="/guestbook/yearbook/">
+          <Icon name="lucide:book-open" class="size-4" />
+          Yearbook
+        </a>
+      </div>
+
+      <div class="gb-feed-row">
+        <a class="gb-feed-link" href="/guestbook/feed.xml" title="Guestbook RSS feed">
+          <Icon name="lucide:rss" class="size-3.5" />
+          RSS
+        </a>
+        <a class="gb-feed-link" href="/guestbook/feed.json" title="Guestbook JSON Feed">
+          <Icon name="lucide:braces" class="size-3.5" />
+          JSON Feed
+        </a>
+        <span class="gb-hero-note">No accounts, no emails, no tracking.</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="gb-sign" class="gb-sign-section" aria-labelledby="gb-sign-title">
+    <div class="gb-form-card">
+      <div class="gb-form-head">
+        <div>
+          <h2 id="gb-sign-title">Passport control</h2>
+          <p>Fill out a customs declaration to receive your stamp.</p>
+        </div>
+        <span class="gb-form-badge">
+          <Icon name="lucide:stamp" class="size-3.5" />
+          Entry form
+        </span>
+      </div>
+
+      <form class="gb-form" data-gb-form novalidate>
+        <div class="gb-form-grid">
+          <label class="gb-field">
+            <span>Name or handle <em>*</em></span>
+            <input
+              name="name"
+              data-gb-field="name"
+              type="text"
+              maxlength="40"
+              required
+              autocomplete="nickname"
+              placeholder="Ada Lovelace"
+            />
+          </label>
+          <label class="gb-field">
+            <span>Home port <small>optional</small></span>
+            <input
+              name="location"
+              data-gb-field="location"
+              type="text"
+              maxlength="50"
+              autocomplete="address-level2"
+              placeholder="Toronto, Canada"
+            />
+          </label>
+          <label class="gb-field">
+            <span>Website <small>optional</small></span>
+            <input
+              name="website"
+              data-gb-field="website"
+              type="text"
+              inputmode="url"
+              maxlength="200"
+              placeholder="https://example.com"
+            />
+          </label>
+          <label class="gb-field">
+            <span>Currently reading / watching <small>optional</small></span>
+            <input
+              name="currently"
+              data-gb-field="currently"
+              type="text"
+              maxlength="100"
+              placeholder="Project Hail Mary"
+            />
+          </label>
+        </div>
+
+        <label class="gb-field gb-field-message">
+          <span>
+            Message for the guestbook <em>*</em>
+            <small class="gb-char-count" data-gb-char-count>0 / 500</small>
+          </span>
+          <textarea
+            name="message"
+            data-gb-field="message"
+            rows="3"
+            maxlength="500"
+            required
+            placeholder="Say hi, leave a note, or share what brought you here…"></textarea>
+        </label>
+
+        <div class="gb-pickers">
+          <fieldset class="gb-picker">
+            <legend>Choose your stamp emblem</legend>
+            <div class="gb-emblem-grid" role="radiogroup" aria-label="Stamp emblem">
+              {
+                EMBLEMS.map((emblem, index) => (
+                  <button
+                    type="button"
+                    class="gb-emblem-btn"
+                    data-gb-emblem={emblem.id}
+                    role="radio"
+                    aria-checked={index === 0 ? 'true' : 'false'}
+                    title={emblem.label}
+                  >
+                    <Icon name={emblem.icon} class="size-4" />
+                    <span>{emblem.label}</span>
+                  </button>
+                ))
+              }
+            </div>
+          </fieldset>
+
+          <fieldset class="gb-picker">
+            <legend>Ink color</legend>
+            <div class="gb-ink-row" role="radiogroup" aria-label="Ink color">
+              {
+                INKS.map((ink) => (
+                  <button
+                    type="button"
+                    class="gb-ink-btn"
+                    data-gb-ink={ink.id}
+                    role="radio"
+                    aria-checked={ink.id === 'violet' ? 'true' : 'false'}
+                    title={ink.label}
+                    aria-label={`${ink.label} ink`}
+                    style={`--swatch: ${ink.color}`}
+                  >
+                    <span class="gb-ink-dot" aria-hidden="true" />
+                    <span>{ink.label}</span>
+                  </button>
+                ))
+              }
+            </div>
+          </fieldset>
+        </div>
+
+        <div class="gb-preview-row">
+          <div class="gb-preview" aria-live="polite">
+            <div class="gb-preview-portrait" data-gb-preview-portrait></div>
+            <div class="gb-preview-stamp" data-gb-preview-stamp></div>
+            <div class="gb-preview-meta">
+              <span class="gb-preview-label">Live stamp preview</span>
+              <span class="gb-preview-hint">
+                Your stamp is generated from your name, emblem, and ink
+              </span>
+            </div>
+          </div>
+          <div class="gb-submit-col">
+            <button
+              type="submit"
+              class="gb-btn gb-btn-primary gb-submit-btn"
+              data-gb-submit
+            >
+              <Icon name="lucide:stamp" class="size-4" />
+              <span data-gb-submit-label>Stamp my passport</span>
+            </button>
+            <p class="gb-form-hint">
+              Entries appear right away. Keep it kind — passport control can revoke stamps.
+            </p>
+          </div>
+        </div>
+
+        <input
+          type="text"
+          name="company"
+          data-gb-honeypot
+          class="gb-honeypot"
+          tabindex="-1"
+          autocomplete="off"
+          aria-hidden="true"
+        />
+        <input type="hidden" name="startedAt" data-gb-started-at value="" />
+        <p class="gb-form-error" data-gb-form-error role="alert" hidden></p>
+        <p class="gb-form-success" data-gb-form-success role="status" hidden></p>
+        <div class="gb-confetti" data-gb-confetti aria-hidden="true"></div>
+      </form>
+    </div>
+  </section>
+
+  <section class="gb-hall" data-gb-hall-section hidden aria-labelledby="gb-hall-title">
+    <div class="gb-section-head">
+      <div>
+        <h2 id="gb-hall-title" class="gb-section-title">
+          <Icon name="lucide:star" class="size-4" />
+          Hall of Fame
+        </h2>
+        <p>Stamps pinned by passport control</p>
+      </div>
+    </div>
+    <div class="gb-hall-grid" data-gb-hall></div>
+  </section>
+
+  <section id="stamps" class="gb-wall" aria-labelledby="gb-wall-title">
+    <div class="gb-section-head gb-wall-head">
+      <div>
+        <h2 id="gb-wall-title" class="gb-section-title">
+          All stamps
+          <span class="gb-count-pill" data-gb-count>…</span>
+        </h2>
+        <p>Notes from travelers around the world</p>
+      </div>
+      <div class="gb-wall-tools">
+        <button type="button" class="gb-tool-btn" data-gb-random>
+          <Icon name="lucide:dices" class="size-4" />
+          Random stamp
+        </button>
+        <div class="gb-view-toggle" role="group" aria-label="Guestbook layout">
+          <button
+            type="button"
+            class="gb-view-btn is-active"
+            data-gb-view="cards"
+            aria-pressed="true"
+            title="Passport cards"
+          >
+            <Icon name="lucide:layout-grid" class="size-4" />
+            <span class="sr-only">Card view</span>
+          </button>
+          <button
+            type="button"
+            class="gb-view-btn"
+            data-gb-view="list"
+            aria-pressed="false"
+            title="List view"
+          >
+            <Icon name="lucide:list" class="size-4" />
+            <span class="sr-only">List view</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="gb-loading" data-gb-loading aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <p class="gb-load-error" data-gb-load-error hidden></p>
+    <div class="gb-entries" data-gb-entries></div>
+    <div class="gb-empty" data-gb-empty hidden>
+      <Icon name="lucide:stamp" class="size-6" />
+      <p>No stamps yet — be the first traveler to sign the guestbook.</p>
+    </div>
+  </section>
+
+  <footer class="gb-page-foot">
+    <span>Stamped with vanilla JS + Cloudflare Workers + KV.</span>
+    <span class="gb-foot-links">
+      <a href="/guestbook/yearbook/">Yearbook</a>
+      <a href="/guestbook/feed.xml">RSS</a>
+      <a href="/guestbook/feed.json">JSON Feed</a>
+    </span>
+  </footer>
+</div>

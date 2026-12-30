@@ -1,0 +1,14 @@
+---
+import GuestbookYearbook from '@/components/GuestbookYearbook.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Guestbook Yearbook"
+    description="A yearly travel journal of stamps and hellos from visitors to sadman.ca."
+  />
+  <GuestbookYearbook />
+</Layout>
