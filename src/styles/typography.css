@@ -606,23 +606,19 @@ figcaption:not(.header) {
   font-family: 'Handjet', ui-sans-serif, system-ui, sans-serif !important;
 }
 
-.goodreads-user-updates {
+.hardcover-activity-text {
   @apply text-[16px] text-gray-900 dark:text-gray-200 leading-4;
 }
 
-.goodreads-button {
+.hardcover-chip {
   @apply border border-[#723c0c]/25 dark:border-[#fcf9e6]/25 bg-[#fcf9e6] dark:bg-[#723c0c]/60 text-[#723c0c] dark:text-[#fcf9e6] hover:bg-[#723c0c] dark:hover:bg-[#fcf9e6] hover:text-[#fcf9e6] dark:hover:text-[#723c0c] transition-colors duration-200 rounded px-1 inline leading-[1.5] align-baseline;
   box-decoration-break: clone;
   padding-right: 0.25em;
   padding-left: 0.25em;
 }
 
-.goodreads-button-icon {
+.hardcover-chip-icon {
   @apply w-4 h-4 mb-1 -mr-0.5 inline-block;
-}
-
-.goodreads-user-css {
-  @apply border border-[#723c0c]/25 dark:border-[#fcf9e6]/25 bg-[#fcf9e6] dark:bg-[#723c0c]/60 text-[#723c0c] dark:text-[#fcf9e6] hover:bg-[#723c0c] dark:hover:bg-[#fcf9e6] hover:text-[#fcf9e6] dark:hover:text-[#723c0c] transition-colors duration-200 rounded px-1;
 }
 
 .expressive-code figure.frame {

@@ -17,37 +17,37 @@ export const STORIES: StoryDefinition[] = [
     description: '15 books, 11 of them Slough House, and two 5-star favourites.',
     slides: [
       {
-        image: '/goodreads-covers-large/83745917.webp',
+        image: '/hardcover-covers-large/510424.webp',
         alt: 'Spook Street by Mick Herron book cover',
         caption: '15 books in 2025 — and 11 of them were Slough House. 5★ for Spook Street, the series at its best.',
         fit: 'cover',
       },
       {
-        image: '/goodreads-covers-large/43798285.webp',
+        image: '/hardcover-covers-large/376832.webp',
         alt: 'The Institute by Stephen King book cover',
         caption: '5★ · The Institute by Stephen King. The other perfect score of the year.',
         fit: 'cover',
       },
       {
-        image: '/goodreads-covers-large/59336857.webp',
+        image: '/hardcover-covers-large/510374.webp',
         alt: 'Real Tigers by Mick Herron book cover',
         caption: '4★ · Real Tigers (Slough House #3) — slow horses, sharp writing.',
         fit: 'cover',
       },
       {
-        image: '/goodreads-covers-large/123229152.webp',
+        image: '/hardcover-covers-large/510421.webp',
         alt: 'Joe Country by Mick Herron book cover',
         caption: '4★ · Joe Country (Slough House #6) — February was a very Slough House month.',
         fit: 'cover',
       },
       {
-        image: '/goodreads-covers-large/32758901.webp',
+        image: '/hardcover-covers-large/427971.webp',
         alt: 'All Systems Red by Martha Wells book cover',
         caption: '3★ · All Systems Red — finally met Murderbot.',
         fit: 'cover',
       },
       {
-        image: '/goodreads-covers-large/20518872.webp',
+        image: '/hardcover-covers-large/208339.webp',
         alt: 'The Three-Body Problem by Liu Cixin book cover',
         caption: '2★ · The Three-Body Problem — ambitious, but not quite for me. On to 2026!',
         fit: 'cover',

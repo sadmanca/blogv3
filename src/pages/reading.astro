@@ -1,49 +1,180 @@
 ---
-import AuthorCard from '@/components/author-card.astro'
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
 import Breadcrumbs from '@/components/breadcrumbs.astro'
-import Link from '@/components/link.astro'
 import PageHead from '@/components/page-head.astro'
 import Layout from '@/layouts/layout.astro'
 
-import GoodreadsGrid from '@/components/mdx/GoodreadsGrid.astro';
-import GoodreadsUserUpdates from '@/components/mdx/GoodreadsUserUpdates.astro';
+import BookGrid from '@/components/mdx/GoodreadsGrid.astro';
+import HardcoverActivity from '@/components/mdx/HardcoverActivity.astro';
+
+const HARDCOVER_PROFILE = 'https://hardcover.app/@sadmanca'
+
+const books = await getCollection('hardcover_read_books')
+const readDates = books
+  .map((book) => (book.data.readDate ? new Date(book.data.readDate) : null))
+  .filter((date): date is Date => date !== null && !Number.isNaN(date.getTime()))
+const years = readDates.map((date) => date.getUTCFullYear())
+const firstYear = years.length ? Math.min(...years) : null
+const pagesRead = books.reduce((total, book) => total + (book.data.pages ?? 0), 0)
+const pagesCount = books.filter((book) => book.data.pages).length
+const ratedBooks = books.filter((book) => book.data.rating > 0)
+const averageRating = ratedBooks.length
+  ? ratedBooks.reduce((total, book) => total + book.data.rating, 0) / ratedBooks.length
+  : 0
+const fiveStarCount = books.filter((book) => book.data.rating >= 5).length
+const currentYear = new Date().getFullYear()
+const readThisYear = years.filter((year) => year === currentYear).length
+
+const authorCounts = new Map<string, number>()
+for (const book of books) {
+  const author = book.data.author?.trim()
+  if (!author) continue
+  authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1)
+}
+const topAuthorEntry = [...authorCounts.entries()].sort((a, b) => b[1] - a[1])[0]
+const topAuthor = topAuthorEntry ? { name: topAuthorEntry[0], count: topAuthorEntry[1] } : null
+
+const numberFormat = new Intl.NumberFormat('en-US')
+const stats = [
+  {
+    label: 'Books read',
+    value: numberFormat.format(books.length),
+    detail: firstYear
+      ? `since ${firstYear} · ${readThisYear} in ${currentYear}`
+      : 'tracked on Hardcover',
+    icon: 'lucide:book-open-text',
+  },
+  {
+    label: 'Pages read',
+    value: numberFormat.format(pagesRead),
+    detail: pagesCount ? `across ${pagesCount} books with page counts` : 'page counts from Hardcover',
+    icon: 'lucide:layers',
+  },
+  {
+    label: 'Average rating',
+    value: averageRating ? averageRating.toFixed(2) : '—',
+    detail: ratedBooks.length
+      ? `${ratedBooks.length} rated · ${fiveStarCount} five-star`
+      : 'no ratings yet',
+    icon: 'lucide:star',
+  },
+  {
+    label: 'Top author',
+    value: topAuthor ? topAuthor.name : '—',
+    detail: topAuthor ? `${topAuthor.count} books read` : 'no author data',
+    icon: 'lucide:user',
+  },
+]
+
+const yearLinks = [
+  { href: '/blog/what-i-read-in-2024/', label: '2024 in books' },
+  { href: '/blog/what-i-read-in-2025/', label: '2025 in books' },
+]
 ---
 
 <Layout class="max-w-5xl">
   <PageHead slot="head" title="Reading" />
   <Breadcrumbs items={[{ label: 'Reading', icon: 'lucide:book' }]} />
-  <h1 class="text-6xl font-black"> Reading </h1>
 
-  <section>
-    <div class="lg:flex lg:gap-4">
-      <div class="lg:w-1/4">
-        <h2 class="text-xl font-semibold text-gray-600 mb-3">
-          <a
-            href="https://www.goodreads.com/user/show/152185079-sadman-hossain"
-            target="_blank"
-            class="inline-flex items-center px-3 py-0.5 rounded-full text-sm font-medium border bg-[#f9f6f2] text-[#723c0c] border-[#723c0c]/25 dark:bg-[#723c0c] dark:text-[#f9f6f2] dark:border-[#f9f6f2]/25 relative transition-transform transform hover:opacity-70"
-          >
-            <span class="absolute left-2 h-2 w-2 rounded-full bg-[#723c0c] dark:bg-[#f9f6f2] animate-ping duration-1400"></span>
-            <span class="absolute left-2 h-2 w-2 rounded-full bg-[#723c0c] dark:bg-[#f9f6f2]"></span>
-            <span class="ml-[10px]">Goodreads Activity</span>
-          </a>
-        </h2>
-        <GoodreadsUserUpdates limit={10} />
+  <header class="mt-2 mb-8">
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Reading</h1>
+        <p class="mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
+          Everything I've read, tracked on Hardcover. Ratings, dates, and recent activity sync straight from my profile.
+        </p>
       </div>
-      <div class="lg:w-3/4 mt-8 lg:mt-0">
-        <h2 class="text-2xl font-bold">
-          <a
-            href="https://www.goodreads.com/review/list/152185079-sadman-hossain?shelf=read&sort=date_read&order=d"
-            target="_blank"
-            class="inline-flex items-center px-3 py-0.5 rounded-full text-md font-medium border bg-[#723c0c] text-[#f9f6f2] border-[#f9f6f2]/25 dark:bg-[#f9f6f2] dark:text-[#723c0c] dark:border-[#723c0c]/25 relative transition-transform transform hover:opacity-70"
-          >
-          Goodreads: Latest Reads
-          </a>
-        </h2>
-        <GoodreadsGrid titleMarginTop={1} />
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href={HARDCOVER_PROFILE}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 rounded-full bg-[#723c0c] px-4 py-1.5 text-sm font-semibold text-[#fcf9e6] transition-opacity hover:opacity-85 dark:bg-[#fcf9e6] dark:text-[#723c0c]"
+        >
+          <Icon name="lucide:book-marked" class="h-4 w-4" />
+          Hardcover profile
+          <Icon name="lucide:arrow-up-right" class="h-3.5 w-3.5 opacity-80" />
+        </a>
+        {
+          yearLinks.map((link) => (
+            <a
+              href={link.href}
+              class="inline-flex items-center rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6] dark:hover:bg-[#723c0c]/40"
+            >
+              {link.label}
+            </a>
+          ))
+        }
       </div>
     </div>
+  </header>
 
+  <section aria-label="Reading stats" class="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {
+      stats.map((stat) => (
+        <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+          <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+            <Icon name={stat.icon} class="h-3.5 w-3.5" />
+            {stat.label}
+          </div>
+          <div
+            class:list={[
+              'mt-2 truncate font-black leading-tight sm:text-3xl',
+              stat.value.length > 6 ? 'text-xl' : 'text-2xl',
+            ]}
+            title={stat.value}
+          >
+            {stat.value}
+          </div>
+          <div class="mt-1 text-xs text-muted-foreground sm:text-sm">{stat.detail}</div>
+        </div>
+      ))
+    }
+  </section>
 
+  <section aria-labelledby="reading-activity-heading" class="mb-12">
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 id="reading-activity-heading" class="text-2xl font-bold">Recent activity</h2>
+        <p class="text-sm text-muted-foreground">Latest milestone for each book, synced from Hardcover.</p>
+      </div>
+      <a
+        href={`${HARDCOVER_PROFILE}/activity`}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1 text-sm font-medium text-[#723c0c] underline-offset-2 hover:underline dark:text-[#e39a59]"
+      >
+        View all on Hardcover
+        <Icon name="lucide:arrow-up-right" class="h-3.5 w-3.5" />
+      </a>
+    </div>
+    <HardcoverActivity
+      limit={6}
+      layout="grid"
+      latestPerBook={true}
+      profileUrl={HARDCOVER_PROFILE}
+    />
+  </section>
+
+  <section aria-labelledby="reading-books-heading">
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 id="reading-books-heading" class="text-2xl font-bold">Books I've read</h2>
+        <p class="text-sm text-muted-foreground">
+          {numberFormat.format(books.length)} books{firstYear ? ` since ${firstYear}` : ''} — filter by year, click a cover to zoom.
+        </p>
+      </div>
+      <a
+        href={`${HARDCOVER_PROFILE}/books/read`}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1 text-sm font-medium text-[#723c0c] underline-offset-2 hover:underline dark:text-[#e39a59]"
+      >
+        View shelf on Hardcover
+        <Icon name="lucide:arrow-up-right" class="h-3.5 w-3.5" />
+      </a>
+    </div>
+    <BookGrid gridMarginTop={0} titleMarginTop={1} filterable={true} />
   </section>
 </Layout>

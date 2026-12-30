@@ -1,38 +1,12 @@
 ---
-import Image from '@/components/LqipImage.astro'
+/**
+ * Book grid used by /reading and the yearly "what I read" posts.
+ * The filename is kept for existing MDX imports; data now comes from Hardcover
+ * (`hardcover_read_books`), with covers mirrored into public/hardcover-covers*.
+ */
 import { getCollection } from 'astro:content'
 import { Icon } from '@twodft/astro-icon/components'
-import largeCoversData from '@/data/goodreads-large-covers.json'
-
-const largeCovers = ((largeCoversData as { covers?: Record<string, string> }).covers ?? {})
-
-type Book = {
-  data: {
-    id: string
-    title: string
-    guid: string
-    pubDate: string
-    link: string
-    book_id: string
-    book_image_url: string
-    book_small_image_url: string
-    book_medium_image_url: string
-    book_large_image_url: string
-    book_description: string
-    num_pages?: string
-    author_name: string
-    isbn: string
-    user_name: string
-    user_rating: number
-    user_read_at: string
-    user_date_added: string
-    user_date_created: string
-    user_shelves?: string
-    user_review?: string
-    average_rating: number
-    book_published: string
-  }
-}
+import { titlesMatch } from '../../../scripts/lib/hardcover.mjs'
 
 type Props = {
   gridMarginTop?: number
@@ -40,52 +14,57 @@ type Props = {
   ratingMarginBottom?: number
   filterYear?: number
   filterTitles?: string[]
+  /** Render year filter chips above the grid and tag cards with data-read-year. */
+  filterable?: boolean
 }
 
 const {
   gridMarginTop = 4,
-  titleMarginTop =  1,
+  titleMarginTop = 1,
   ratingMarginBottom = 4,
   filterYear,
   filterTitles,
+  filterable = false,
 } = Astro.props
 
-let books = await getCollection('goodreads_read_books')
+let books = await getCollection('hardcover_read_books')
 
 // Filter books by year if filterYear is provided
 if (filterYear) {
   books = books.filter((book) => {
-    const date = new Date(book.data.user_read_at)
-    return date.getUTCFullYear() === filterYear
+    if (!book.data.readDate) return false
+    const date = new Date(book.data.readDate)
+    return !Number.isNaN(date.getTime()) && date.getUTCFullYear() === filterYear
   })
 }
 
-// Filter books by title if filterTitles is provided
+// Filter books by title if filterTitles is provided, preserving the list order
 if (filterTitles && filterTitles.length > 0) {
-  books = books.filter((book) => filterTitles.includes(book.data.title ?? ''))
-  // Sort books by the order of titles in filterTitles
-  books.sort(
-    (a, b) =>
-      filterTitles.indexOf(a.data.title ?? '') - filterTitles.indexOf(b.data.title ?? ''),
-  )
-}
-
-// Sort books by user_read_at (latest first) if not filtering by titles
-if (!filterTitles || filterTitles.length === 0) {
+  books = books
+    .map((book) => {
+      const order = filterTitles.findIndex((title) => titlesMatch(title, book.data.title))
+      return { book, order }
+    })
+    .filter((entry) => entry.order !== -1)
+    .sort((a, b) => a.order - b.order)
+    .map((entry) => entry.book)
+} else {
+  // Sort books by date read (latest first); books without a date go last
   books.sort((a, b) => {
-    if (!a.data.user_read_at || a.data.user_read_at === '') return -1 // Place a at the top if user_read_at is missing
-    if (!b.data.user_read_at || b.data.user_read_at === '') return 1 // Place b at the top if user_read_at is missing
-    const dateA = new Date(a.data.user_read_at)
-    const dateB = new Date(b.data.user_read_at)
-    return dateB.getTime() - dateA.getTime()
+    if (a.data.readDate && b.data.readDate) {
+      const diff = b.data.readDate.localeCompare(a.data.readDate)
+      if (diff !== 0) return diff
+    } else if (a.data.readDate) return -1
+    else if (b.data.readDate) return 1
+    return a.data.title.localeCompare(b.data.title)
   })
 }
 
-function formatDate(dateString: any) {
-  if (!dateString) return "———";
-  const date = new Date(dateString);
-  if (isNaN(date.getTime())) return "———";
-    
+function formatDate(dateString: string | null | undefined) {
+  if (!dateString) return '———'
+  const date = new Date(dateString)
+  if (Number.isNaN(date.getTime())) return '———'
+
   const monthNames = [
     'Jan',
     'Feb',
@@ -108,12 +87,35 @@ function formatDate(dateString: any) {
   return `${day} ${month} ${year}`
 }
 
-function shouldSkipOptimization(imageUrl: string) {
-  // Local covers (e.g. the Goodreads snapshot) are already optimized webp files
-  // served from public/, and some legacy remote URLs redirect and fail Astro's
-  // remote image optimization.
-  return imageUrl.startsWith('/') || imageUrl.includes('pressablecdn.com')
+function starFill(rating: number, index: number) {
+  return Math.max(0, Math.min(1, rating - index)) * 100
 }
+
+function readYear(dateString: string | null | undefined) {
+  if (!dateString) return null
+  const date = new Date(dateString)
+  return Number.isNaN(date.getTime()) ? null : date.getUTCFullYear()
+}
+
+const yearCounts = new Map<number, number>()
+if (filterable) {
+  for (const book of books) {
+    const year = readYear(book.data.readDate)
+    if (year !== null) yearCounts.set(year, (yearCounts.get(year) ?? 0) + 1)
+  }
+}
+const allYears = [...yearCounts.entries()].sort((a, b) => b[0] - a[0])
+const individualYears = allYears.slice(0, 6)
+const earlierYears = allYears.slice(6)
+const earlierCutoff = individualYears.length > 0 ? individualYears[individualYears.length - 1][0] : 0
+const earlierCount = earlierYears.reduce((sum, [, count]) => sum + count, 0)
+const filterChips = filterable
+  ? [
+      { key: 'all', label: 'All', count: books.length },
+      ...individualYears.map(([year, count]) => ({ key: String(year), label: String(year), count })),
+      ...(earlierCount > 0 ? [{ key: 'earlier', label: 'Earlier', count: earlierCount }] : []),
+    ]
+  : []
 ---
 
 <style>
@@ -153,91 +155,204 @@ function shouldSkipOptimization(imageUrl: string) {
   .zoomable-image.loaded {
     opacity: 1;
   }
+  .grid-card[hidden] {
+    display: none !important;
+  }
+  .book-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in oklab, #723c0c 25%, transparent);
+    background-color: color-mix(in oklab, #fcf9e6 45%, transparent);
+    color: #723c0c;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.25;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease;
+  }
+  .book-filter:hover {
+    background-color: color-mix(in oklab, #723c0c 12%, transparent);
+  }
+  .book-filter:focus-visible {
+    outline: 2px solid #723c0c;
+    outline-offset: 2px;
+  }
+  .book-filter.is-active {
+    background-color: #723c0c;
+    border-color: #723c0c;
+    color: #fcf9e6;
+  }
+  :global([data-theme='dark']) .book-filter {
+    border-color: color-mix(in oklab, #fcf9e6 25%, transparent);
+    background-color: color-mix(in oklab, #723c0c 25%, transparent);
+    color: #fcf9e6;
+  }
+  :global([data-theme='dark']) .book-filter:hover {
+    background-color: color-mix(in oklab, #723c0c 45%, transparent);
+  }
+  :global([data-theme='dark']) .book-filter.is-active {
+    background-color: #fcf9e6;
+    border-color: #fcf9e6;
+    color: #723c0c;
+  }
+  .book-filter-count {
+    font-size: 0.75rem;
+    font-weight: 500;
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+  }
 </style>
 
-<div class={`mt-${gridMarginTop} goodreads wide-img`}>
+<div
+  class={`mt-${gridMarginTop} goodreads wide-img`}
+  data-book-filter-root={filterable ? '' : undefined}
+  data-earlier-cutoff={filterable ? String(earlierCutoff) : undefined}
+>
+  {
+    filterable && filterChips.length > 0 && (
+      <div class="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter books by year">
+        {filterChips.map((chip) => (
+          <button
+            type="button"
+            class:list={['book-filter', chip.key === 'all' && 'is-active']}
+            data-filter={chip.key}
+            aria-pressed={chip.key === 'all' ? 'true' : 'false'}
+          >
+            {chip.label}
+            <span class="book-filter-count">{chip.count}</span>
+          </button>
+        ))}
+      </div>
+    )
+  }
   <div
     class="grid gap-2"
     style="grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));"
   >
     {
-      books.map((book) => (
-        <div class="grid-card flex flex-col items-center group">
-          <div class="h-36 w-24">
-            <div class="relative h-full w-full transform transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-20">
-              <div
-                class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900"
-              >
-                <div class="h-12 w-12 rounded-xl flex items-center justify-center ">
-                  <Icon name="lucide:image" class="h-10 w-10 text-gray-400 dark:text-gray-700" />
+      books.map((book) => {
+        const rating = Number(book.data.rating) || 0
+        const year = readYear(book.data.readDate)
+        return (
+          <div class="grid-card flex flex-col items-center group" data-read-year={year ?? ''}>
+            <div class="h-36 w-24">
+              <div class="relative h-full w-full transform transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-20">
+                <div class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900">
+                  <div class="h-12 w-12 rounded-xl flex items-center justify-center">
+                    <Icon name="lucide:image" class="h-10 w-10 text-gray-400 dark:text-gray-700" />
+                  </div>
                 </div>
+                {book.data.cover && (
+                  <img
+                    src={book.data.cover}
+                    alt={book.data.title}
+                    class="-mt-0 zoomable-image zoom-image h-full w-full rounded-md object-cover"
+                    title={book.data.title}
+                    width={101}
+                    height={150}
+                    loading="lazy"
+                    decoding="async"
+                    data-zoom-hires={book.data.coverLarge ?? undefined}
+                  />
+                )}
               </div>
-              {shouldSkipOptimization(book.data.book_medium_image_url) ? (
-                <img
-                  src={book.data.book_medium_image_url}
-                  alt={book.data.title ?? ''}
-                  class="-mt-0 zoomable-image zoom-image h-full w-full rounded-md object-cover"
-                  title={`${book.data.title}`}
-                  width={101}
-                  height={150}
-                  loading="lazy"
-                  decoding="async"
-                  data-zoom-hires={largeCovers[book.data.book_id] ?? undefined}
-                />
-              ) : (
-                <Image
-                  src={book.data.book_medium_image_url}
-                  alt={book.data.title ?? ''}
-                  class="-mt-0 zoomable-image zoom-image h-full w-full rounded-md object-cover"
-                  title={`${book.data.title}`}
-                  width={101}
-                  height={150}
-                  data-zoom-hires={largeCovers[book.data.book_id] ?? undefined}
-                />
-              )}
             </div>
-          </div>
-          <div class={`mt-${titleMarginTop} text-center`}>
-            <a
-              href={`https://www.goodreads.com/book/show/${book.data.book_id}`}
-              class="w-25 line-clamp-2 block text-sm font-bold underline leading-tight"
-              style="text-underline-offset: 2px;"
-              target="_blank"
-              title={`${book.data.title}`}
-            >
-              {book.data.title}
-            </a>
-            <span
-              class="w-24 mx-auto block truncate text-sm text-muted-foreground leading-tight"
-              title={`${book.data.author_name}`}
-            >
-              {book.data.author_name}
-            </span>
-            {book.data.user_read_at !== '' && (
-              <span
-                class="block text-sm text-muted-foreground font-light leading-tight"
-                title="Date read"
+            <div class={`mt-${titleMarginTop} text-center`}>
+              <a
+                href={book.data.hardcoverUrl}
+                class="w-25 line-clamp-2 block text-sm font-bold underline leading-tight"
+                style="text-underline-offset: 2px;"
+                target="_blank"
+                rel="noopener noreferrer"
+                title={book.data.title}
               >
-                {formatDate(book.data.user_read_at)}
+                {book.data.title}
+              </a>
+              <span
+                class="w-24 mx-auto block truncate text-sm text-muted-foreground leading-tight"
+                title={book.data.author}
+              >
+                {book.data.author}
               </span>
-            )}
-            <div
-              class={`mb-${ratingMarginBottom} flex items-center justify-center`}
-              title={`Rating given: ${book.data.user_rating}/5 stars`}
-            >
-              {Array.from({ length: 5 }, (_, i) => (
-                <svg
-                  class={`h-4 w-4 ${i < Number(book.data.user_rating) ? 'text-black-500 dark:text-white' : 'text-gray-200 dark:text-gray-700'}`}
-                  fill="currentColor"
-                  viewBox="0 0 20 20"
+              {book.data.readDate && (
+                <span
+                  class="block text-sm text-muted-foreground font-light leading-tight"
+                  title="Date read"
                 >
-                  <use href="#star" />
-                </svg>
-              ))}
+                  {formatDate(book.data.readDate)}
+                </span>
+              )}
+              <div
+                class={`mb-${ratingMarginBottom} flex items-center justify-center`}
+                title={`Rating given: ${rating}/5 stars`}
+              >
+                {Array.from({ length: 5 }, (_, i) => {
+                  const fill = starFill(rating, i)
+                  return (
+                    <span class="relative inline-block h-4 w-4" aria-hidden="true">
+                      <svg
+                        class="h-4 w-4 text-gray-200 dark:text-gray-700"
+                        fill="currentColor"
+                        viewBox="0 0 20 20"
+                      >
+                        <use href="#star" />
+                      </svg>
+                      {fill > 0 && (
+                        <span
+                          class="absolute inset-y-0 left-0 overflow-hidden"
+                          style={`width: ${fill}%`}
+                        >
+                          <svg
+                            class="h-4 w-4 text-black-500 dark:text-white"
+                            fill="currentColor"
+                            viewBox="0 0 20 20"
+                          >
+                            <use href="#star" />
+                          </svg>
+                        </span>
+                      )}
+                    </span>
+                  )
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      ))
+        )
+      })
     }
   </div>
 </div>
+
+<script is:inline data-astro-rerun>
+  (() => {
+    document.querySelectorAll('[data-book-filter-root]').forEach((root) => {
+      if (root.dataset.filterReady === 'true') return
+      root.dataset.filterReady = 'true'
+      const buttons = Array.from(root.querySelectorAll('[data-filter]'))
+      const cards = Array.from(root.querySelectorAll('.grid-card'))
+      const cutoff = Number(root.dataset.earlierCutoff || '0')
+      const apply = (filter) => {
+        buttons.forEach((btn) => {
+          const active = btn.dataset.filter === filter
+          btn.classList.toggle('is-active', active)
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false')
+        })
+        cards.forEach((card) => {
+          const year = Number(card.dataset.readYear || '0')
+          let show = true
+          if (filter === 'earlier') show = year > 0 && cutoff > 0 && year < cutoff
+          else if (filter !== 'all') show = String(year) === filter
+          card.hidden = !show
+        })
+      }
+      buttons.forEach((btn) => {
+        btn.addEventListener('click', () => apply(btn.dataset.filter || 'all'))
+      })
+    })
+  })()
+</script>

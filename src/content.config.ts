@@ -1,86 +1,129 @@
-import fs from 'node:fs'
-import path from 'node:path'
 import { glob } from 'astro/loaders'
-import type { Loader, LoaderContext } from 'astro/loaders'
+import type { Loader } from 'astro/loaders'
 import { defineCollection } from 'astro:content'
 import { RateLimiter } from 'limiter'
-import { goodreadsLoader } from 'astro-loader-goodreads';
 import { z } from 'astro/zod'
 import { getCachedData, isDevCommand } from './lib/cache/api-cache';
 import { getTraktAccessToken } from '../scripts/lib/trakt-auth.mjs';
+import {
+  getLiveHardcoverSnapshot,
+  readHardcoverSnapshot,
+} from '../scripts/lib/hardcover.mjs';
+import type { HardcoverSnapshot } from '../scripts/lib/hardcover.mjs';
 
 /**
- * Goodreads retired its RSS feeds in October 2026, so the URLs used by
- * `goodreadsLoader` now return 404. The live site's last good Goodreads data
- * was captured into `src/data/goodreads-snapshot.json` (covers live in
- * `public/goodreads-covers/`) so builds keep working. The RSS loader is still
- * tried first, so if Goodreads restores the feeds the snapshot is ignored.
+ * Reading data lives on Hardcover (https://hardcover.app/@sadmanca). Builds try
+ * the Hardcover GraphQL API when HARDCOVER_API_TOKEN is configured and fall
+ * back to the committed snapshot in src/data/hardcover-snapshot.json (refreshed
+ * with `bun run hardcover:sync`, which also mirrors covers into
+ * public/hardcover-covers*). A missing/expired token or API outage therefore
+ * degrades to the last synced snapshot instead of failing the build.
  */
-type GoodreadsSnapshotEntry = Record<string, unknown> & { id: string }
+const HARDCOVER_API_TOKEN =
+  import.meta.env.HARDCOVER_API_TOKEN || process.env.HARDCOVER_API_TOKEN || ''
 
-function readGoodreadsSnapshot(): {
-  capturedAt: string
-  books: GoodreadsSnapshotEntry[]
-  updates: GoodreadsSnapshotEntry[]
-} {
-  const snapshotPath = path.resolve('src/data/goodreads-snapshot.json')
-  return JSON.parse(fs.readFileSync(snapshotPath, 'utf-8'))
+type HardcoverContentResult = {
+  snapshot: HardcoverSnapshot
+  source: 'live' | 'snapshot'
+  warning?: string
 }
 
-async function loadSnapshotEntries(context: LoaderContext, entries: GoodreadsSnapshotEntry[]) {
-  context.store.clear()
-  for (const entry of entries) {
-    const parsedData = await context.parseData({ id: entry.id, data: entry })
-    context.store.set({ id: entry.id, data: parsedData })
-  }
-  context.generateDigest(JSON.stringify(entries))
-  context.meta.set('lastFetchTime', new Date().toISOString())
+let hardcoverContentPromise: Promise<HardcoverContentResult> | null = null
+let hardcoverWarningLogged = false
+
+function loadHardcoverSnapshot(): HardcoverSnapshot {
+  return readHardcoverSnapshot()
 }
 
-function withGoodreadsSnapshot(
-  base: Loader,
-  snapshotKey: 'books' | 'updates',
-  label: string,
-): Loader {
-  return {
-    ...base,
-    async load(context) {
-      try {
-        await base.load(context)
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error)
-        const snapshot = readGoodreadsSnapshot()
-        const entries = snapshot[snapshotKey]
-        context.logger.warn(
-          `[content] ${label}: Goodreads fetch failed (${message}); using local snapshot captured ${snapshot.capturedAt} (${entries.length} entries).`,
-        )
-        await loadSnapshotEntries(context, entries)
+function getHardcoverContent(): Promise<HardcoverContentResult> {
+  if (!hardcoverContentPromise) {
+    hardcoverContentPromise = (async () => {
+      if (HARDCOVER_API_TOKEN) {
+        try {
+          const snapshot = await getLiveHardcoverSnapshot({ token: HARDCOVER_API_TOKEN })
+          return { snapshot, source: 'live' as const }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          const snapshot = loadHardcoverSnapshot()
+          return {
+            snapshot,
+            source: 'snapshot' as const,
+            warning: `[content] hardcover: live fetch failed (${message}); using local snapshot captured ${snapshot.capturedAt} (${snapshot.books.length} read books, ${snapshot.activity.length} activity items).`,
+          }
+        }
       }
+      const snapshot = loadHardcoverSnapshot()
+      return {
+        snapshot,
+        source: 'snapshot' as const,
+        warning: `[content] hardcover: HARDCOVER_API_TOKEN not set; using local snapshot captured ${snapshot.capturedAt} (${snapshot.books.length} read books, ${snapshot.activity.length} activity items).`,
+      }
+    })()
+  }
+  return hardcoverContentPromise
+}
+
+function createHardcoverLoader(key: 'books' | 'activity'): Loader {
+  return {
+    name: `hardcover-${key}-loader`,
+    async load(context) {
+      const result = await getHardcoverContent()
+      if (result.warning && !hardcoverWarningLogged) {
+        hardcoverWarningLogged = true
+        context.logger.warn(result.warning)
+      }
+      const entries = key === 'books' ? result.snapshot.books : result.snapshot.activity
+      context.store.clear()
+      for (const entry of entries) {
+        const data = entry as unknown as Record<string, unknown>
+        const parsedData = await context.parseData({ id: entry.id, data })
+        context.store.set({ id: entry.id, data: parsedData })
+      }
+      context.generateDigest(JSON.stringify(entries))
+      context.meta.set('lastFetchTime', result.snapshot.capturedAt)
     },
   }
 }
 
-const goodreads_read_books = defineCollection({
-  loader: withGoodreadsSnapshot(
-    goodreadsLoader({
-      url: "https://www.goodreads.com/review/list_rss/152185079-sadman-hossain?shelf=read", 
-      refreshIntervalDays: 1,
-    }),
-    'books',
-    'goodreads_read_books',
-  ),
-});
+const hardcover_read_books = defineCollection({
+  loader: createHardcoverLoader('books'),
+  schema: z.object({
+    id: z.string(),
+    hardcoverId: z.number(),
+    userBookId: z.number(),
+    title: z.string(),
+    author: z.string(),
+    slug: z.string(),
+    hardcoverUrl: z.string(),
+    rating: z.number(),
+    readDate: z.string().nullable(),
+    dateAdded: z.string().nullable(),
+    readCount: z.number(),
+    review: z.string().nullable(),
+    pages: z.number().nullable(),
+    cover: z.string().nullable(),
+    coverLarge: z.string().nullable(),
+  }),
+})
 
-const goodreads_user_updates = defineCollection({
-  loader: withGoodreadsSnapshot(
-    goodreadsLoader({
-      url: "https://www.goodreads.com/user/show/152185079-sadman-hossain",
-      refreshIntervalDays: 1,
-    }),
-    'updates',
-    'goodreads_user_updates',
-  ),
-});
+const hardcover_activity = defineCollection({
+  loader: createHardcoverLoader('activity'),
+  schema: z.object({
+    id: z.string(),
+    type: z.string(),
+    date: z.string(),
+    bookId: z.string(),
+    bookTitle: z.string(),
+    bookSlug: z.string(),
+    bookUrl: z.string(),
+    bookAuthor: z.string(),
+    bookCover: z.string().nullable(),
+    rating: z.number().nullable(),
+    review: z.string().nullable(),
+    progress: z.number().nullable(),
+    entry: z.string().nullable(),
+  }),
+})
 
 
 const TRAKT_WATCHED_URL = `https://api.trakt.tv/users/sadmanca/watched`
@@ -369,8 +412,8 @@ export const collections = {
   blog, 
   authors, 
   projects, 
-  goodreads_read_books, 
-  goodreads_user_updates,
-  trakt_watched_movies,
+  hardcover_read_books, 
+  hardcover_activity,
+  trakt_watched_movies, 
   trakt_watched_shows,
 }

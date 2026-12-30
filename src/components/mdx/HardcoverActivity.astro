@@ -1,0 +1,340 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+
+interface Props {
+  limit?: number
+  className?: string
+  profileUrl?: string
+  layout?: 'list' | 'grid'
+  /** Keep only the latest event per book (nice for a compact highlights grid). */
+  latestPerBook?: boolean
+}
+
+const {
+  limit = 10,
+  className = '',
+  profileUrl = 'https://hardcover.app/@sadmanca',
+  layout = 'list',
+  latestPerBook = false,
+} = Astro.props
+
+const typePriority: Record<string, number> = {
+  finished: 6,
+  reviewed: 5,
+  rated: 4,
+  progress: 3,
+  started: 2,
+  note: 1,
+  quote: 1,
+  paused: 1,
+  dnf: 1,
+  want: 0,
+}
+const allUpdates = await getCollection('hardcover_activity')
+const sortedUpdates = allUpdates.sort((a, b) => {
+  const timeDiff = new Date(b.data.date).getTime() - new Date(a.data.date).getTime()
+  if (timeDiff !== 0) return timeDiff
+  return (typePriority[b.data.type] ?? 0) - (typePriority[a.data.type] ?? 0)
+})
+const dedupedUpdates = latestPerBook
+  ? sortedUpdates.filter(
+      (update, index) =>
+        sortedUpdates.findIndex((candidate) => candidate.data.bookId === update.data.bookId) ===
+        index,
+    )
+  : sortedUpdates
+const updates = dedupedUpdates.slice(0, limit)
+const containerClass =
+  layout === 'grid' ? 'grid gap-4 md:grid-cols-2 xl:grid-cols-3' : 'space-y-4'
+
+const formatDate = (dateString: string) => {
+  const date = new Date(dateString)
+  const day = date.getDate()
+  const month = date.toLocaleString('default', { month: 'long' })
+  const year = date.getFullYear()
+  const time = date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: 'numeric',
+    hour12: true,
+  })
+  return `${day} ${month}, ${year} at ${time}`
+}
+
+const typeMeta: Record<string, { label: string; icon: string }> = {
+  finished: { label: 'Finished', icon: 'lucide:book-check' },
+  started: { label: 'Reading', icon: 'lucide:book-open-text' },
+  progress: { label: 'Progress', icon: 'lucide:book-open-text' },
+  rated: { label: 'Rated', icon: 'lucide:star' },
+  reviewed: { label: 'Review', icon: 'lucide:star' },
+  want: { label: 'Want to read', icon: 'lucide:bookmark' },
+  paused: { label: 'Paused', icon: 'lucide:book-open-text' },
+  dnf: { label: 'DNF', icon: 'lucide:book-copy' },
+  note: { label: 'Note', icon: 'lucide:message-square' },
+  quote: { label: 'Quote', icon: 'lucide:message-square' },
+}
+const metaFor = (type: string) => typeMeta[type] ?? { label: 'Update', icon: 'lucide:info' }
+
+const actionPhrase = (type: string, progress: number | null) => {
+  switch (type) {
+    case 'finished':
+      return 'finished reading'
+    case 'started':
+      return 'started reading'
+    case 'progress':
+      return progress !== null ? `is ${progress}% through` : 'updated progress on'
+    case 'rated':
+      return 'rated'
+    case 'reviewed':
+      return 'reviewed'
+    case 'want':
+      return 'wants to read'
+    case 'paused':
+      return 'paused reading'
+    case 'dnf':
+      return 'did not finish'
+    case 'note':
+      return 'added a note to'
+    case 'quote':
+      return 'saved a quote from'
+    default:
+      return 'updated'
+  }
+}
+
+const starFill = (rating: number, index: number) =>
+  Math.max(0, Math.min(1, rating - index)) * 100
+---
+
+<style>
+  .placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 1;
+    transition: opacity 0.5s ease-in-out;
+    position: relative;
+    z-index: 1;
+  }
+  /* Applied by the media-grid controller once the cover has decoded. Must live
+     in this stylesheet: Tailwind's .hidden sits in @layer utilities and loses to
+     the unlayered .placeholder rule above. */
+  .placeholder.is-loaded {
+    display: none;
+  }
+  .zoomable-image {
+    opacity: 0;
+    transition: opacity 0.5s ease-in-out;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+  }
+  .zoomable-image.loaded {
+    opacity: 1;
+  }
+  .clamp-review {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+</style>
+
+<div class={`hardcover-updates ${className}`}>
+  <div class={`updates-container ${containerClass}`}>
+    {
+      updates.length === 0 ? (
+        <div class="text-center text-gray-500 dark:text-gray-400 my-8">
+          <p>No recent updates found.</p>
+        </div>
+      ) : (
+        updates.map((update) => {
+          const data = update.data
+          const date = formatDate(data.date)
+          const meta = metaFor(data.type)
+          const rating = Number(data.rating) || 0
+          const progress = data.progress === null ? null : Math.max(0, Math.min(100, Number(data.progress)))
+          const phrase = actionPhrase(data.type, progress)
+
+          return (
+            <div
+              class="update-item h-full border border-[#723c0c]/25 dark:border-[#5a2d09]/50 rounded-lg p-4 bg-[#fcf9e6]/15 dark:bg-[#723c0c]/15"
+              data-pub-date={data.date}
+            >
+              <div class="flex justify-between items-start mb-1">
+                <a
+                  href={profileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-sm text-gray-500 dark:text-gray-400 relative group cursor-hover hover:text-[#723c0c] dark:hover:text-[#e39a59]/80"
+                >
+                  <span class="flex items-center justify-center">
+                    <span id={`time-ago-${update.id}`}>Some days ago</span>
+                  </span>
+                  <span class="hidden group-hover:block absolute z-10 w-max bg-gray-100 dark:bg-gray-900 border border-gray-500 text-gray-700 dark:text-gray-200 py-1 px-2 rounded shadow-md text-xs whitespace-nowrap left-1/2 -translate-x-1/2 bottom-full">
+                    {date}
+                  </span>
+                </a>
+                <span class="text-xs px-2 py-0.5 rounded-full border dark:border-[#723c0c]/25 border-[#fcf9e6]/25 dark:bg-[#fcf9e6] bg-[#723c0c] dark:text-[#723c0c] text-[#fcf9e6] inline-flex items-center gap-1">
+                  <Icon name={meta.icon} class="w-4 h-4 inline-block" /> {meta.label}
+                </span>
+              </div>
+
+              <div class="flex gap-4 items-center mt-2">
+                <a href={data.bookUrl} target="_blank" rel="noopener noreferrer" class="shrink-0">
+                  <div class="relative">
+                    <div class="w-[78px] h-[117px] placeholder rounded-lg bg-gray-200 dark:bg-gray-900">
+                      <div class="w-full h-full rounded-lg bg-gray-200 dark:bg-gray-900 flex items-center justify-center">
+                        <Icon name="lucide:image" class="h-8 w-8 text-gray-400 dark:text-gray-700" />
+                      </div>
+                    </div>
+                    {data.bookCover && (
+                      <img
+                        src={data.bookCover}
+                        alt={`Cover of ${data.bookTitle}`}
+                        class="zoomable-image h-full w-full rounded-md object-cover"
+                        title={data.bookTitle}
+                        width={78}
+                        height={117}
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    )}
+                  </div>
+                </a>
+                <div class="min-w-0">
+                  <p class="hardcover-activity-text">
+                    <a
+                      href={profileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="font-black hardcover-chip"
+                    >
+                      <Icon name="lucide:user" class="hardcover-chip-icon" />
+                      Sadman
+                    </a>
+                    <span> {phrase} </span>
+                    <a
+                      href={data.bookUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="hardcover-chip"
+                    >
+                      <Icon name="tabler:book" class="hardcover-chip-icon" />
+                      <span class="inline">{data.bookTitle}</span>
+                    </a>
+                    {rating > 0 && (
+                      <>
+                        <br class="hidden lg:block" />
+                        <span
+                          class="inline-flex items-center gap-0.5 align-middle"
+                          title={`${rating}/5 stars`}
+                        >
+                          {Array.from({ length: 5 }, (_, i) => {
+                            const fill = starFill(rating, i)
+                            return (
+                              <span class="relative inline-block h-3.5 w-3.5" aria-hidden="true">
+                                <svg
+                                  class="h-3.5 w-3.5 text-gray-300 dark:text-gray-600"
+                                  fill="currentColor"
+                                  viewBox="0 0 20 20"
+                                >
+                                  <use href="#star" />
+                                </svg>
+                                {fill > 0 && (
+                                  <span
+                                    class="absolute inset-y-0 left-0 overflow-hidden"
+                                    style={`width: ${fill}%`}
+                                  >
+                                    <svg
+                                      class="h-3.5 w-3.5 text-[#723c0c] dark:text-[#fcf9e6]"
+                                      fill="currentColor"
+                                      viewBox="0 0 20 20"
+                                    >
+                                      <use href="#star" />
+                                    </svg>
+                                  </span>
+                                )}
+                              </span>
+                            )
+                          })}
+                          <span class="ml-1 text-sm font-black">{rating}/5</span>
+                        </span>
+                      </>
+                    )}
+                  </p>
+                  {data.bookAuthor && (
+                    <p class="mt-0.5 text-sm text-gray-500 dark:text-gray-400 truncate">
+                      by {data.bookAuthor}
+                    </p>
+                  )}
+                  {data.type === 'progress' && progress !== null && (
+                    <div class="flex items-center mt-2 max-w-[200px]">
+                      <div class="w-full bg-gray-200 dark:bg-gray-800 rounded-full h-2.5">
+                        <div
+                          class="bg-[#723c0c] dark:bg-[#fcf9e6] h-2.5 rounded-full"
+                          style={`width: ${progress}%`}
+                        />
+                      </div>
+                      <span class="ml-2 text-sm text-gray-500 dark:text-gray-400">
+                        {progress}%
+                      </span>
+                    </div>
+                  )}
+                  {data.review && (
+                    <p class="clamp-review mt-2 text-sm italic text-gray-600 dark:text-gray-300">
+                      “{data.review}”
+                    </p>
+                  )}
+                  {data.entry && data.type !== 'reviewed' && (
+                    <p class="clamp-review mt-2 text-sm italic text-gray-600 dark:text-gray-300">
+                      “{data.entry}”
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          )
+        })
+      )
+    }
+  </div>
+</div>
+
+<script is:inline data-astro-rerun>
+  function updateTimeAgo() {
+    const timeAgo = (dateString) => {
+      const date = new Date(dateString)
+      const now = new Date()
+      const diff = now.getTime() - date.getTime()
+      const seconds = Math.floor(diff / 1000)
+      const minutes = Math.floor(seconds / 60)
+      const hours = Math.floor(minutes / 60)
+      const days = Math.floor(hours / 24)
+      const weeks = Math.floor(days / 7)
+      const months = Math.floor(days / 30)
+      const years = Math.floor(days / 365)
+
+      if (years > 0) return `${years} year${years > 1 ? 's' : ''} ago`
+      if (months > 0) return `${months} month${months > 1 ? 's' : ''} ago`
+      if (weeks > 0) return `${weeks} week${weeks > 1 ? 's' : ''} ago`
+      if (days > 0) return `${days} day${days > 1 ? 's' : ''} ago`
+      if (hours > 0) return `${hours} hour${hours > 1 ? 's' : ''} ago`
+      if (minutes > 0) return `${minutes} minute${minutes > 1 ? 's' : ''} ago`
+      return 'Just now'
+    }
+
+    document.querySelectorAll('.update-item').forEach((update) => {
+      const timeAgoElement = update.querySelector('[id^="time-ago-"]')
+      const pubDateString = update.dataset.pubDate
+      if (timeAgoElement && pubDateString) {
+        timeAgoElement.textContent = timeAgo(pubDateString)
+      }
+    })
+  }
+
+  updateTimeAgo()
+</script>
