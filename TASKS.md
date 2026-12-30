@@ -5,9 +5,9 @@ _Last updated: 2026-12-30_
 Living checklist for sadman.ca work. Tick items off as they ship and keep short notes on
 decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 
-## In progress / current batch
+## Current batch (shipped)
 
-- [ ] **Reading data migration: Goodreads → Hardcover**
+- [x] **Reading data migration: Goodreads → Hardcover** — commit `c052ca2`, Workers Build success, deployment `4f9ddccf…` at 100%
   - [x] Hardcover API helper + sync script (`scripts/lib/hardcover.mjs`, `scripts/hardcover-sync.mjs`, `bun run hardcover:sync`)
   - [x] Mirror covers to `public/hardcover-covers/` (200×300) + `public/hardcover-covers-large/` (420×630)
   - [x] Snapshot + content collections: `hardcover_read_books`, `hardcover_activity`, live fetch with snapshot fallback
@@ -15,19 +15,23 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
   - [x] 2024/2025 reading post grids + zoom use Hardcover data/covers
   - [x] Cleanup: remove Goodreads snapshot/covers/components/deps, update `_headers`, `.env.example`, `AGENTS.md`
   - [x] Production env: `HARDCOVER_API_TOKEN` secret added to Workers Builds; `GOODREADS_URL` removed
-  - [ ] Deploy + verify live
-- [ ] **Reading page UX/looks/info upgrade** (shipped with the Hardcover batch)
+  - [x] Deploy + verify live (135 books, live Hardcover fetch, filters, zoom, stories covers, guestbook intact)
+- [x] **Reading page UX/looks/info upgrade** (shipped with the Hardcover batch)
   - [x] Hero with profile + year-in-books links
   - [x] Stats row (books, pages, average rating, top author)
   - [x] Recent activity grid (latest event per book, 6 cards)
   - [x] Full-width library with year filter chips + existing zoom
-  - [ ] Deploy + verify live
+  - [x] Deploy + verify live (desktop + mobile)
+
+## Open follow-ups
+
 - [ ] **Follow-up data fixes on Hardcover** (user action, then `bun run hardcover:sync` + push)
   - Mark as **Read** (and add ratings/dates) on Hardcover:
     - _There Is No Antimemetics Division_ (qntm) — Goodreads 2★, 2024-09-23 (currently Want to Read)
     - _Stories of Your Life and Others_ (Ted Chiang) — Goodreads 2★, 2024-04-21 (currently Want to Read)
     - _Flowers for Algernon_ (Daniel Keyes) — Goodreads 5★, 2017-02-04 (currently Want to Read)
   - Optional minor date mismatches from the import (not blocking): All Systems Red (1 day), The Three-Body Problem (5 days), Invincible Compendium Vol. 2 (duplicate Goodreads reads vs single Hardcover date).
+  - Note: `/blog/what-i-read-in-2024/` currently shows 44 books in the year grid (60 cover cards total) vs 45 on Goodreads because two of the three books above are 2024 reads; after fixing + resyncing it will show 46 (includes one Hardcover-only 2024 read).
 
 ## New pages & mini-apps (queued)
 
@@ -87,4 +91,4 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 - [x] Stories feature (`/stories/` + homepage tray, 7 curated Ramka highlights, auto-advance, hold-pause, video slide, deep links, seen state)
 - [x] Grid zoom fix (Goodreads/Trakt cover hi-res MediumZoom, `data-zoom-hires`, restored sources)
 - [x] SadmanGPT UX polish (compact source chips, streaming cursor fix, retry, jump-to-latest, touch controls)
-- [x] Hardcover reading data migration + `/reading/` page redesign (deploy pending in current batch; update to `[x]` once live)
+- [x] Hardcover reading data migration + `/reading/` page redesign (commit `c052ca2`, deployed + verified live; follow-up data fixes tracked above)
