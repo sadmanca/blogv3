@@ -1,9 +1,11 @@
+import * as arcade from './arcade'
 import * as guestbook from './guestbook'
 import * as katex from './katex'
 import * as linkPreviews from './link-previews'
 import * as mediaGrid from './media-grid'
 import * as readingProgress from './reading-progress'
 import * as scrollProgress from './scroll-progress'
+import * as seasonal from './seasonal'
 import * as stories from './stories'
 import * as subpostsHeader from './subposts-header'
 import * as subpostsSidebar from './subposts-sidebar'
@@ -26,6 +28,7 @@ export type Controller = {
  * controller on every page is safe.
  */
 const controllers: Controller[] = [
+  arcade,
   guestbook,
   tocSidebar,
   tocHeader,
@@ -33,6 +36,7 @@ const controllers: Controller[] = [
   subpostsHeader,
   readingProgress,
   scrollProgress,
+  seasonal,
   stories,
   mediaGrid,
   linkPreviews,

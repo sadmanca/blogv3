@@ -32,6 +32,7 @@ import { TAG_CLASSES } from '@/consts'
 import { Icon } from '@twodft/astro-icon/components'
 import Image from '@/components/LqipImage.astro'
 import { render } from 'astro:content'
+import lastModifiedData from '@/generated/last-modified.json'
 
 export async function getStaticPaths() {
   const posts = await getAllPostsAndSubposts()
@@ -83,6 +84,16 @@ const getTagClasses = (tag: string) => {
 }
 
 const thumb = getThumbnailColors(post.data);
+
+type SourceInfo = {
+  path: string
+  githubUrl: string
+  editUrl: string
+  updated: string | null
+  commit: string | null
+}
+const sourceInfo =
+  (lastModifiedData as Record<string, SourceInfo>)[currentPostId] ?? null
 ---
 
 <Layout>
@@ -293,6 +304,38 @@ const thumb = getThumbnailColors(post.data);
     </div>
 
     <RelatedPosts postId={currentPostId} />
+
+    {
+      sourceInfo && (
+        <div class="col-start-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {sourceInfo.updated && (
+              <>
+                Last updated {formatDate(new Date(sourceInfo.updated))}
+                {sourceInfo.commit ? ` (${sourceInfo.commit})` : ''} ·{' '}
+              </>
+            )}
+            <a
+              href={sourceInfo.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="underline underline-offset-2 hover:text-foreground"
+            >
+              View source
+            </a>
+          </span>
+          <a
+            href={sourceInfo.editUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1 underline underline-offset-2 hover:text-foreground"
+          >
+            <Icon name="lucide:pencil" class="size-3.5" />
+            Suggest changes on GitHub
+          </a>
+        </div>
+      )
+    }
 
     <PostNavigation
       newerPost={navigation.newer}

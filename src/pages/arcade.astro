@@ -1,0 +1,180 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { getAllPosts } from '@/lib/data-utils'
+import '@/styles/arcade.css'
+
+const posts = await getAllPosts()
+const books = (await getCollection('hardcover_read_books'))
+  .filter((book) => book.data.cover)
+  .slice(0, 12)
+  .map((book) => ({ title: book.data.title, cover: book.data.cover }))
+
+const guessPosts = posts.slice(0, 24).map((post) => ({
+  title: post.data.title,
+  tag: post.data.tags?.[0] ?? 'post',
+  year: post.data.date.getUTCFullYear(),
+}))
+
+const sentences = posts
+  .map((post) => ({
+    text: String(post.data.description ?? '').replace(/\s+/g, ' ').trim(),
+    source: post.data.title,
+  }))
+  .filter((item) => item.text.length >= 55 && item.text.length <= 180)
+  .slice(0, 16)
+
+const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Arcade"
+    description="Tiny browser games tucked away on sadman.ca — no accounts, no tracking, high scores stay on your device."
+  />
+  <Breadcrumbs items={[{ label: 'Arcade', icon: 'lucide:gamepad-2' }]} />
+
+  <header class="mt-2 space-y-3">
+    <div class="flex flex-wrap items-center gap-2">
+      <span class="arcade-pixel-badge">PRESS START</span>
+      <span class="text-xs text-muted-foreground">Tiny games tucked away for the curious</span>
+    </div>
+    <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Arcade</h1>
+    <p class="max-w-2xl text-muted-foreground">
+      Three small games hidden off to the side of the blog. No sign-in, no tracking — high scores live
+      only in this browser. Old-school players might know a certain code.
+    </p>
+  </header>
+
+  <div id="arcade-app" class="arcade-app">
+    <div class="arcade-secret" data-arcade-secret hidden>
+      <Icon name="lucide:sparkles" class="size-4" />
+      Konami mode unlocked — welcome to the secret corner of the arcade. 🕹️
+    </div>
+
+    <div class="arcade-grid">
+      <article class="arcade-card" data-game="stack" aria-labelledby="arcade-stack-title">
+        <div class="arcade-card-head">
+          <div>
+            <p class="arcade-kicker">Game 01</p>
+            <h2 id="arcade-stack-title" class="text-2xl font-bold">Book Spine Stack</h2>
+          </div>
+          <div class="arcade-scores">
+            <span>Score <strong data-stack-score>0</strong></span>
+            <span>Best <strong data-stack-best>0</strong></span>
+          </div>
+        </div>
+        <p class="arcade-desc">
+          Drop each swaying book onto the tower. Line up the spines without toppling the stack.
+        </p>
+        <div class="arcade-canvas-wrap">
+          <canvas
+            class="arcade-canvas"
+            data-stack-canvas
+            width="320"
+            height="400"
+            tabindex="0"
+            aria-label="Book Spine Stack game. Press Space, Enter, or tap to drop a book."
+          ></canvas>
+        </div>
+        <div class="arcade-controls">
+          <button type="button" class="arcade-btn arcade-btn-primary" data-stack-drop>
+            <Icon name="lucide:arrow-down" class="size-4" /> Drop book
+          </button>
+          <button type="button" class="arcade-btn" data-stack-restart>
+            <Icon name="lucide:rotate-ccw" class="size-4" /> Restart
+          </button>
+          <button type="button" class="arcade-btn" data-stack-copy>
+            <Icon name="lucide:copy" class="size-4" /> Copy score
+          </button>
+        </div>
+        <p class="arcade-status" data-stack-status role="status" aria-live="polite">
+          Tap, click, or press Space to drop the first book.
+        </p>
+      </article>
+
+      <article class="arcade-card" data-game="guess" aria-labelledby="arcade-guess-title">
+        <div class="arcade-card-head">
+          <div>
+            <p class="arcade-kicker">Game 02</p>
+            <h2 id="arcade-guess-title" class="text-2xl font-bold">Post Guess</h2>
+          </div>
+          <div class="arcade-scores">
+            <span>Streak <strong data-guess-streak>0</strong></span>
+            <span>Best <strong data-guess-best>0</strong></span>
+          </div>
+        </div>
+        <p class="arcade-desc">
+          Guess a blog post title one letter at a time. Six misses and the post slips away.
+        </p>
+        <p class="arcade-hint" data-guess-hint>Loading a post…</p>
+        <p class="arcade-word" data-guess-word aria-live="polite">_ _ _</p>
+        <p class="arcade-status" data-guess-status role="status" aria-live="polite">
+          Guess a letter to begin.
+        </p>
+        <div class="arcade-keyboard" data-guess-keyboard role="group" aria-label="Letter guesses"></div>
+        <div class="arcade-controls">
+          <button type="button" class="arcade-btn arcade-btn-primary" data-guess-new>
+            <Icon name="lucide:shuffle" class="size-4" /> New post
+          </button>
+          <button type="button" class="arcade-btn" data-guess-copy>
+            <Icon name="lucide:copy" class="size-4" /> Copy result
+          </button>
+        </div>
+      </article>
+
+      <article class="arcade-card" data-game="type" aria-labelledby="arcade-type-title">
+        <div class="arcade-card-head">
+          <div>
+            <p class="arcade-kicker">Game 03</p>
+            <h2 id="arcade-type-title" class="text-2xl font-bold">Typing Sprint</h2>
+          </div>
+          <div class="arcade-scores">
+            <span>WPM <strong data-type-wpm>0</strong></span>
+            <span>Best <strong data-type-best>0</strong></span>
+          </div>
+        </div>
+        <p class="arcade-desc">
+          Type the sentence before the timer starts — accuracy counts as much as speed.
+        </p>
+        <p class="arcade-target" data-type-target></p>
+        <textarea
+          class="arcade-type-input"
+          data-type-input
+          rows="2"
+          placeholder="Start typing here…"
+          aria-label="Type the sentence shown above"
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        ></textarea>
+        <div class="arcade-controls">
+          <button type="button" class="arcade-btn arcade-btn-primary" data-type-new>
+            <Icon name="lucide:refresh-cw" class="size-4" /> New sentence
+          </button>
+          <button type="button" class="arcade-btn" data-type-copy>
+            <Icon name="lucide:copy" class="size-4" /> Copy result
+          </button>
+        </div>
+        <p class="arcade-status" data-type-status role="status" aria-live="polite">
+          <span data-type-status-text>Start typing to begin.</span>
+          <span aria-hidden="true"> · </span>
+          Accuracy: <span data-type-acc>100%</span>
+        </p>
+      </article>
+    </div>
+
+    <p class="text-center text-xs text-muted-foreground">
+      No accounts, no leaderboards, no tracking. Scores stay in <code>localStorage</code> on this device.
+      Found the arcade via the footer, the 404 page, ⌘K, or a certain Konami code? Nice.
+    </p>
+  </div>
+</Layout>
+
+<script type="application/json" id="arcade-books-data" set:html={safeJson(books)} />
+<script type="application/json" id="arcade-posts-data" set:html={safeJson(guessPosts)} />
+<script type="application/json" id="arcade-sentences-data" set:html={safeJson(sentences)} />

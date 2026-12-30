@@ -10,6 +10,7 @@
  *   node scripts/guestbook-admin.mjs reply <id> <text...>
  *   node scripts/guestbook-admin.mjs unreply <id>
  *   node scripts/guestbook-admin.mjs delete <id>
+ *   node scripts/guestbook-admin.mjs country <id> <CC|none>
  *   node scripts/guestbook-admin.mjs seed [--force]
  */
 import { execFile } from 'node:child_process'
@@ -140,6 +141,7 @@ Usage:
   node scripts/guestbook-admin.mjs show <id>
   node scripts/guestbook-admin.mjs pin <id>
   node scripts/guestbook-admin.mjs unpin <id>
+  node scripts/guestbook-admin.mjs country <id> <CC|none>
   node scripts/guestbook-admin.mjs hide <id>
   node scripts/guestbook-admin.mjs unhide <id>
   node scripts/guestbook-admin.mjs reply <id> <text...>
@@ -189,7 +191,7 @@ async function main() {
         .join(' ')
       const excerpt = String(entry.message ?? '').replace(/\s+/g, ' ').slice(0, 72)
       console.log(
-        `${entry.id}  [${flags}]  ${entry.createdAt}  ${entry.name}${entry.location ? ` (${entry.location})` : ''}  ${reactionsLabel(entry) || '-'}  “${excerpt}${excerpt.length >= 72 ? '…' : ''}”`,
+        `${entry.id}  [${flags}]  ${entry.createdAt}  ${entry.name}${entry.location ? ` (${entry.location})` : ''}${entry.country ? ` [${entry.country}]` : ''}  ${reactionsLabel(entry) || '-'}  “${excerpt}${excerpt.length >= 72 ? '…' : ''}”`,
       )
     }
     return
@@ -219,6 +221,7 @@ async function main() {
       name: 'Sadman',
       website: 'https://sadman.ca',
       location: 'Toronto, Canada',
+      country: 'CA',
       currently: 'Building this guestbook',
       message:
         "Welcome to my corner of the internet! Sign the visitor passport, pick an emblem, and leave a note about what brought you here. Be kind, be curious, and don't forget to collect some stickers.",
@@ -247,6 +250,18 @@ async function main() {
   if (!entry) {
     console.error(`Entry ${id} not found.`)
     process.exit(1)
+  }
+
+  if (command === 'country') {
+    const code = (args[1] ?? '').trim().toUpperCase()
+    if (code && !/^[A-Z]{2}$/.test(code)) {
+      console.error('Provide a 2-letter country code: country <id> <CC|none>')
+      process.exit(1)
+    }
+    entry.country = code && code !== 'NONE' ? code : null
+    await putEntry(namespaceId, entry)
+    console.log(entry.country ? `Set country of ${id} to ${entry.country}.` : `Cleared country of ${id}.`)
+    return
   }
 
   if (command === 'pin' || command === 'unpin') {

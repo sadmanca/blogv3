@@ -1,0 +1,16 @@
+/* TEAM */
+Developer & writer: Sadman Hossain
+Site: https://sadman.ca
+Location: Toronto, Canada
+
+/* THANKS */
+The Astro, Cloudflare Workers, Tailwind CSS, MDX, Satori, Ramka, and open-source communities.
+Books tracked with Hardcover. Films and shows tracked with Trakt. Fonts: Bricolage Grotesque, Inter, Iosevka, Caveat.
+
+/* SITE */
+Last update: 2026-12-30
+Language: English
+Doctype: HTML5
+Standards: HTML5, CSS3, JavaScript, RSS, JSON Feed, OpenSearch
+Components: Astro 7, Cloudflare Workers, @astrojs/cloudflare, Tailwind CSS 4, MDX, Satori, @resvg/resvg-js, MediumZoom, Ramka, astro-dither
+Software: VS Code, Git, Bun, Node.js, Cloudflare CLI

@@ -1741,3 +1741,181 @@
     display: none;
   }
 }
+
+/* ── Guestbook memories ── */
+.gb-memory-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gb-memory-host {
+  min-height: 96px;
+}
+.gb-memory-empty {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px dashed var(--border);
+  border-radius: 14px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  background: color-mix(in oklab, var(--foreground) 2%, var(--background));
+}
+.gb-memory-empty strong {
+  color: var(--foreground);
+}
+.gb-memory-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 100% 0%, color-mix(in oklab, var(--tertiary) 10%, transparent), transparent 55%),
+    color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+}
+.gb-memory-stamp {
+  width: 94px;
+  height: 94px;
+  flex-shrink: 0;
+  transform: rotate(-3deg);
+}
+.gb-memory-stamp svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.gb-memory-body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.gb-memory-kicker {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tertiary);
+}
+.gb-memory-meta {
+  font-size: 11.5px;
+  color: var(--muted-foreground);
+}
+.gb-memory-message {
+  margin: 2px 0;
+  font-family: 'Caveat', ui-serif, Georgia, serif;
+  font-size: 21px;
+  line-height: 1.25;
+  color: var(--foreground);
+}
+.gb-memory-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  font-size: 12px;
+}
+.gb-memory-name {
+  font-weight: 700;
+}
+.gb-memory-link {
+  color: var(--tertiary);
+  font-weight: 600;
+  text-decoration: none;
+}
+.gb-memory-link:hover {
+  text-decoration: underline;
+}
+
+/* ── Guestbook passport map ── */
+.gb-map-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.gb-map-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: color-mix(in oklab, var(--foreground) 2.5%, var(--background));
+}
+.gb-map {
+  width: 100%;
+  overflow: hidden;
+  color: var(--foreground);
+}
+.gb-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 360px;
+}
+.gb-map-dots {
+  stroke: currentColor;
+  opacity: 0.22;
+}
+:root[data-theme='dark'] .gb-map-dots {
+  opacity: 0.3;
+}
+.gb-map-pin-halo {
+  fill: var(--tertiary);
+  opacity: 0.2;
+}
+.gb-map-pin-dot {
+  fill: var(--tertiary);
+  stroke: var(--background);
+  stroke-width: 0.28;
+}
+.gb-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.gb-map-empty {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted-foreground);
+}
+.gb-map-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+  font-size: 12px;
+  line-height: 1.2;
+}
+.gb-map-chip-flag {
+  font-size: 13px;
+  line-height: 1;
+}
+.gb-map-chip-count {
+  padding-left: 4px;
+  border-left: 1px solid var(--border);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+@media (max-width: 640px) {
+  .gb-memory-card {
+    align-items: flex-start;
+    padding: 14px;
+    gap: 12px;
+  }
+  .gb-memory-stamp {
+    width: 72px;
+    height: 72px;
+  }
+  .gb-memory-message {
+    font-size: 19px;
+  }
+}

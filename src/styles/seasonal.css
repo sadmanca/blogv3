@@ -1,0 +1,194 @@
+/* Opt-in seasonal / holiday touches. Controlled by src/scripts/controllers/seasonal.ts. */
+.seasonal-particles {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+.seasonal-particle {
+  position: absolute;
+  display: block;
+  line-height: 1;
+  font-size: var(--size, 16px);
+  opacity: var(--opacity, 0.6);
+  will-change: transform, opacity;
+  text-shadow: 0 0 10px color-mix(in oklab, var(--seasonal-accent, #8b5cf6) 25%, transparent);
+}
+.seasonal-effect-fall .seasonal-particle {
+  top: -8vh;
+  left: var(--x, 50%);
+  animation: seasonal-fall var(--duration, 12s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+.seasonal-effect-rise .seasonal-particle {
+  bottom: -8vh;
+  left: var(--x, 50%);
+  animation: seasonal-rise var(--duration, 12s) linear infinite;
+  animation-delay: var(--delay, 0s);
+}
+.seasonal-effect-twinkle .seasonal-particle {
+  top: var(--y, 30%);
+  left: var(--x, 50%);
+  animation: seasonal-twinkle var(--duration, 3.5s) ease-in-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+.seasonal-effect-burst .seasonal-particle {
+  top: var(--y, 30%);
+  left: var(--x, 50%);
+  animation: seasonal-burst var(--duration, 3.5s) ease-out infinite;
+  animation-delay: var(--delay, 0s);
+}
+
+@keyframes seasonal-fall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(var(--drift, 40px), 112vh, 0) rotate(var(--rot, 180deg));
+  }
+}
+@keyframes seasonal-rise {
+  0% {
+    transform: translate3d(0, 10vh, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(var(--drift, -30px), -112vh, 0) rotate(var(--rot, 20deg));
+  }
+}
+@keyframes seasonal-twinkle {
+  0%,
+  100% {
+    opacity: 0.12;
+    transform: scale(0.75) rotate(-4deg);
+  }
+  50% {
+    opacity: var(--opacity, 0.7);
+    transform: scale(1.15) rotate(4deg);
+  }
+}
+@keyframes seasonal-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) translateY(14px);
+  }
+  25% {
+    opacity: var(--opacity, 0.8);
+    transform: scale(1.08) translateY(-8px);
+  }
+  70% {
+    opacity: var(--opacity, 0.8);
+    transform: scale(1) translateY(-26px);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.85) translateY(-38px);
+  }
+}
+
+/* Accent touches when a seasonal theme is active. */
+html[data-seasonal-theme] #site-header > div > a:first-child svg circle {
+  fill: var(--seasonal-accent, #6854ff);
+  transition: fill 300ms ease;
+}
+.seasonal-masthead {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.18);
+  background: rgb(6 4 16 / 0.48);
+  color: rgb(255 255 255 / 0.92);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  backdrop-filter: blur(6px);
+  pointer-events: auto;
+}
+.seasonal-masthead[hidden] {
+  display: none !important;
+}
+
+.seasonal-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.seasonal-toggle:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.seasonal-toggle[aria-pressed='true'] {
+  color: var(--foreground);
+}
+
+.konami-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 22px;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--background);
+  color: var(--foreground);
+  box-shadow: 0 16px 44px rgb(0 0 0 / 0.3);
+  font-size: 13px;
+  transform: translateX(-50%);
+  animation: konami-toast-in 240ms ease-out;
+}
+.konami-toast a {
+  font-weight: 700;
+  color: var(--tertiary);
+  white-space: nowrap;
+}
+.konami-toast a:hover {
+  text-decoration: underline;
+}
+.konami-toast button {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 4px;
+}
+@keyframes konami-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-particle {
+    animation: none !important;
+    opacity: 0.35;
+  }
+  .seasonal-effect-fall .seasonal-particle,
+  .seasonal-effect-rise .seasonal-particle {
+    top: var(--y, 30%);
+    bottom: auto;
+  }
+  .konami-toast {
+    animation: none;
+  }
+}

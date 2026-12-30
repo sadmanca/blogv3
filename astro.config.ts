@@ -5,6 +5,7 @@ import { generateLqipMap } from './scripts/lqip-map.mjs'
 import { generateOgCards } from './scripts/og-cards.mjs'
 import { generateRelatedPosts } from './scripts/related-posts.mjs'
 import { generateSadmanGptIndex } from './scripts/sadman-gpt-index.mjs'
+import { generateLastModified } from './scripts/last-modified.mjs'
 
 import AutoImport from 'astro-auto-import'
 import indexnow from 'astro-indexnow'
@@ -91,6 +92,20 @@ function sadmanGptIndexIntegration() {
   }
 }
 
+function lastModifiedIntegration() {
+  return {
+    name: 'last-modified',
+    hooks: {
+      'astro:config:setup': async ({ logger }: { logger: { info: (message: string) => void } }) => {
+        const result = generateLastModified()
+        logger.info(
+          `Generated last-modified map (${result.total} posts${result.shallow ? ', shallow clone — commit dates omitted' : ''})`,
+        )
+      },
+    },
+  }
+}
+
 function relatedPostsIntegration() {
   return {
     name: 'related-posts',
@@ -158,6 +173,7 @@ export default defineConfig({
     ogCardsIntegration(),
     sadmanGptIndexIntegration(),
     relatedPostsIntegration(),
+    lastModifiedIntegration(),
     AutoImport({
       imports: [
         './src/components/mdx/Callout.astro',
@@ -287,6 +303,7 @@ export default defineConfig({
     '/rss': '/rss.xml',
     '/jsonfeed': '/feed.json',
     '/passport': '/guestbook/',
+    '/media': '/watching/',
 
     '/magellan-101/': '/blog/uoft-ece-upper-year-course-reviews/',
 

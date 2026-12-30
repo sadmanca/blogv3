@@ -1,0 +1,675 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import {
+  getAllPosts,
+  getAllPostsAndSubposts,
+  getAllTags,
+} from '@/lib/data-utils'
+import { getStories } from '@/lib/stories'
+import { calculateWordCountFromHtml } from '@/lib/server-utils'
+
+const SITE_URL = 'https://sadman.ca'
+
+const topPosts = await getAllPosts()
+const allEntries = await getAllPostsAndSubposts()
+const tagMap = await getAllTags()
+const stories = await getStories()
+const readBooks = await getCollection('hardcover_read_books')
+const [movies, shows] = await Promise.all([
+  getCollection('trakt_watched_movies'),
+  getCollection('trakt_watched_shows'),
+])
+
+type WritingEntry = {
+  year: number
+  month: number
+  words: number
+  posts: number
+  minutes: number
+}
+
+const writing: WritingEntry[] = []
+let totalWords = 0
+let totalMinutes = 0
+for (const post of allEntries) {
+  const words = calculateWordCountFromHtml(post.body ?? '')
+  const minutes = Math.max(1, Math.round(words / 200))
+  const date = post.data.date
+  writing.push({
+    year: date.getUTCFullYear(),
+    month: date.getUTCMonth(),
+    words,
+    posts: 1,
+    minutes,
+  })
+  totalWords += words
+  totalMinutes += minutes
+}
+
+const currentYear = new Date().getFullYear()
+const yearSet = new Set<number>(writing.map((entry) => entry.year))
+for (let year = 2020; year <= currentYear; year += 1) yearSet.add(year)
+const years = [...yearSet].sort((a, b) => a - b)
+const firstYear = years[0] ?? currentYear
+
+type YearStat = {
+  year: number
+  posts: number
+  words: number
+  minutes: number
+  months: number[]
+}
+const yearStats: YearStat[] = years.map((year) => {
+  const entries = writing.filter((entry) => entry.year === year)
+  const months = Array.from({ length: 12 }, () => 0)
+  for (const entry of entries) months[entry.month] += entry.words
+  return {
+    year,
+    posts: entries.reduce((sum, entry) => sum + entry.posts, 0),
+    words: entries.reduce((sum, entry) => sum + entry.words, 0),
+    minutes: entries.reduce((sum, entry) => sum + entry.minutes, 0),
+    months,
+  }
+})
+const maxYearWords = Math.max(1, ...yearStats.map((stat) => stat.words))
+const maxMonthWords = Math.max(1, ...yearStats.flatMap((stat) => stat.months))
+const activeYears = yearStats.filter((stat) => stat.posts > 0)
+const yearSpan = activeYears.length
+  ? `${activeYears[0].year}–${activeYears[activeYears.length - 1].year}`
+  : `${firstYear}`
+
+// SVG bar chart geometry for words per year.
+const chartWidth = 760
+const chartHeight = 230
+const chartPadLeft = 46
+const chartPadRight = 10
+const chartPadTop = 18
+const chartPadBottom = 30
+const plotWidth = chartWidth - chartPadLeft - chartPadRight
+const plotHeight = chartHeight - chartPadTop - chartPadBottom
+const barSlot = plotWidth / Math.max(1, yearStats.length)
+const barWidth = Math.min(38, barSlot * 0.62)
+const formatNumber = (value: number) => new Intl.NumberFormat('en-US').format(value)
+
+// Reading stats.
+const ratedBooks = readBooks.filter((book) => book.data.rating > 0)
+const pagesRead = readBooks.reduce((sum, book) => sum + (book.data.pages ?? 0), 0)
+const averageRating = ratedBooks.length
+  ? ratedBooks.reduce((sum, book) => sum + book.data.rating, 0) / ratedBooks.length
+  : 0
+const bookYears = new Map<number, number>()
+for (const book of readBooks) {
+  if (!book.data.readDate) continue
+  const year = new Date(book.data.readDate).getUTCFullYear()
+  if (!Number.isNaN(year)) bookYears.set(year, (bookYears.get(year) ?? 0) + 1)
+}
+const booksByYear = [...bookYears.entries()].sort((a, b) => a[0] - b[0])
+const maxBooksYear = Math.max(1, ...booksByYear.map(([, count]) => count))
+const authorCounts = new Map<string, number>()
+for (const book of readBooks) {
+  const author = book.data.author?.trim()
+  if (!author) continue
+  authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1)
+}
+const topAuthors = [...authorCounts.entries()]
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .slice(0, 6)
+
+// Watching stats.
+const ratedMovies = movies.filter((m) => m.data.rating > 0)
+const ratedShows = shows.filter((s) => s.data.rating > 0)
+const screenRated = ratedMovies.length + ratedShows.length
+const screenAvg = screenRated
+  ? ([...ratedMovies].reduce((sum, m) => sum + m.data.rating, 0) +
+      [...ratedShows].reduce((sum, s) => sum + s.data.rating, 0)) /
+    screenRated
+  : 0
+const topMovies = [...movies]
+  .filter((m) => m.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+  .slice(0, 5)
+const topShows = [...shows]
+  .filter((s) => s.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+  .slice(0, 5)
+
+// Tags.
+const topTags = [...tagMap.entries()]
+  .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  .slice(0, 12)
+const maxTagCount = Math.max(1, ...topTags.map(([, count]) => count))
+
+// Guestbook (public API is the source of truth; static build-time snapshot with
+// graceful fallback if the live endpoint is unavailable during a build).
+type GuestbookSummary = {
+  available: boolean
+  total: number
+  places: number
+  reactions: number
+  countries: number
+  countryCounts: { code: string; name: string; count: number }[]
+}
+async function fetchGuestbookSummary(): Promise<GuestbookSummary> {
+  try {
+    const res = await fetch(`${SITE_URL}/api/guestbook`, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = (await res.json()) as {
+      entries?: { country?: string | null }[]
+      stats?: { total?: number; places?: number; reactions?: number }
+    }
+    const entries = Array.isArray(data.entries) ? data.entries : []
+    const counts = new Map<string, number>()
+    for (const entry of entries) {
+      const code = typeof entry.country === 'string' ? entry.country.toUpperCase() : ''
+      if (/^[A-Z]{2}$/.test(code)) counts.set(code, (counts.get(code) ?? 0) + 1)
+    }
+    let displayNames: Intl.DisplayNames | null = null
+    try {
+      displayNames = new Intl.DisplayNames(['en'], { type: 'region' })
+    } catch {
+      displayNames = null
+    }
+    const countryCounts = [...counts.entries()]
+      .map(([code, count]) => ({
+        code,
+        name: displayNames?.of(code) ?? code,
+        count,
+      }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    return {
+      available: true,
+      total: data.stats?.total ?? entries.length,
+      places: data.stats?.places ?? 0,
+      reactions: data.stats?.reactions ?? 0,
+      countries: countryCounts.length,
+      countryCounts,
+    }
+  } catch {
+    return { available: false, total: 0, places: 0, reactions: 0, countries: 0, countryCounts: [] }
+  }
+}
+const guestbook = await fetchGuestbookSummary()
+const totalStoriesSlides = stories.reduce((sum, story) => sum + story.slides.length, 0)
+
+const summaryCards = [
+  {
+    label: 'Posts published',
+    value: formatNumber(topPosts.length),
+    detail: `${yearSpan} · ${formatNumber(allEntries.length)} entries`,
+    icon: 'lucide:file-text',
+  },
+  {
+    label: 'Words written',
+    value: formatNumber(totalWords),
+    detail: `≈ ${formatNumber(totalMinutes)} min of reading`,
+    icon: 'lucide:pencil',
+  },
+  {
+    label: 'Books read',
+    value: formatNumber(readBooks.length),
+    detail: `${formatNumber(pagesRead)} pages · ${averageRating ? averageRating.toFixed(2) : '—'} avg`,
+    icon: 'lucide:book-open-text',
+  },
+  {
+    label: 'Screen watched',
+    value: formatNumber(movies.length + shows.length),
+    detail: `${movies.length} movies · ${shows.length} shows`,
+    icon: 'lucide:clapperboard',
+  },
+  {
+    label: 'Guestbook stamps',
+    value: guestbook.available ? formatNumber(guestbook.total) : '—',
+    detail: guestbook.available
+      ? `${guestbook.countries} ${guestbook.countries === 1 ? 'country' : 'countries'} · ${guestbook.reactions} visas`
+      : 'live count unavailable',
+    icon: 'lucide:stamp',
+  },
+  {
+    label: 'Stories highlights',
+    value: formatNumber(stories.length),
+    detail: `${formatNumber(totalStoriesSlides)} slides`,
+    icon: 'lucide:circle-play',
+  },
+]
+const screenStat = { movies: movies.length, shows: shows.length, avg: screenAvg, rated: screenRated }
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Stats"
+    description="sadman.ca by the numbers — writing, reading, watching, guestbook, and stories."
+  />
+  <Breadcrumbs items={[{ label: 'Stats', icon: 'lucide:bar-chart-3' }]} />
+
+  <header class="mt-2 mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-5xl font-black tracking-tight sm:text-6xl">By the numbers</h1>
+      <p class="mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
+        A quiet dashboard of everything on sadman.ca — built from the site's own data at build time,
+        pure SVG and HTML, zero client JavaScript.
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <Link
+        href="/reading/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6]"
+      >
+        <Icon name="lucide:book-open-text" class="size-4" /> Reading
+      </Link>
+      <Link
+        href="/watching/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6]"
+      >
+        <Icon name="lucide:film" class="size-4" /> Watching
+      </Link>
+      <Link
+        href="/api/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+      >
+        <Icon name="lucide:braces" class="size-4" /> JSON API
+      </Link>
+    </div>
+  </header>
+
+  <section aria-label="Site totals" class="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-3">
+    {
+      summaryCards.map((card) => (
+        <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+          <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+            <Icon name={card.icon} class="h-3.5 w-3.5" />
+            {card.label}
+          </div>
+          <div class="mt-2 text-2xl font-black leading-tight sm:text-3xl">{card.value}</div>
+          <div class="mt-1 text-xs text-muted-foreground sm:text-sm">{card.detail}</div>
+        </div>
+      ))
+    }
+  </section>
+
+  <section aria-labelledby="stats-writing-heading" class="mb-12 space-y-6">
+    <div>
+      <h2 id="stats-writing-heading" class="text-2xl font-bold">Writing by year</h2>
+      <p class="text-sm text-muted-foreground">
+        {formatNumber(totalWords)} words across {allEntries.length} entries since {firstYear}.
+      </p>
+    </div>
+
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+      <div class="overflow-x-auto">
+        <svg
+          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+          class="h-auto w-full min-w-[560px] text-[#723c0c] dark:text-[#f3c98b]"
+          role="img"
+          aria-label="Words written per year bar chart"
+        >
+          {
+            [0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+              const y = chartPadTop + plotHeight * (1 - fraction)
+              const value = Math.round(maxYearWords * fraction)
+              return (
+                <g>
+                  <line
+                    x1={chartPadLeft}
+                    x2={chartWidth - chartPadRight}
+                    y1={y}
+                    y2={y}
+                    class="stroke-current opacity-15"
+                    stroke-width="1"
+                  />
+                  <text
+                    x={chartPadLeft - 6}
+                    y={y + 3}
+                    text-anchor="end"
+                    class="fill-current opacity-55"
+                    font-size="10"
+                    style="font-variant-numeric: tabular-nums;"
+                  >
+                    {fraction === 0 ? '0' : value >= 1000 ? `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k` : value}
+                  </text>
+                </g>
+              )
+            })
+          }
+          {
+            yearStats.map((stat, index) => {
+              const height = stat.words > 0 ? Math.max(2, (stat.words / maxYearWords) * plotHeight) : 0
+              const x = chartPadLeft + index * barSlot + (barSlot - barWidth) / 2
+              const y = chartPadTop + plotHeight - height
+              return (
+                <g>
+                  {height > 0 && (
+                    <rect
+                      x={x}
+                      y={y}
+                      width={barWidth}
+                      height={height}
+                      rx="3"
+                      class="fill-current"
+                      opacity={stat.posts > 0 ? 0.85 : 0.2}
+                    >
+                      <title>{stat.year}: {stat.posts} posts · {formatNumber(stat.words)} words · {stat.minutes} min</title>
+                    </rect>
+                  )}
+                  {stat.posts > 0 && stat.words > 0 && (
+                    <text
+                      x={x + barWidth / 2}
+                      y={y - 5}
+                      text-anchor="middle"
+                      class="fill-current opacity-70"
+                      font-size="9"
+                      style="font-variant-numeric: tabular-nums;"
+                    >
+                      {stat.words >= 1000 ? `${(stat.words / 1000).toFixed(1)}k` : stat.words}
+                    </text>
+                  )}
+                  <text
+                    x={x + barWidth / 2}
+                    y={chartHeight - 10}
+                    text-anchor="middle"
+                    class="fill-current opacity-70"
+                    font-size="10"
+                    style="font-variant-numeric: tabular-nums;"
+                  >
+                    {stat.year}
+                  </text>
+                </g>
+              )
+            })
+          }
+        </svg>
+      </div>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-5">
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10 lg:col-span-3">
+        <h3 class="mb-3 text-lg font-bold">Writing heatmap</h3>
+        <div class="overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${32 + 12 * 28} ${22 + yearStats.length * 22}`}
+            class="h-auto w-full min-w-[420px] text-[#723c0c] dark:text-[#f3c98b]"
+            role="img"
+            aria-label="Words written per month by year heatmap"
+          >
+            {
+              ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'].map((month, index) => (
+                <text
+                  x={32 + index * 28 + 11}
+                  y="12"
+                  text-anchor="middle"
+                  class="fill-current opacity-60"
+                  font-size="9"
+                >
+                  {month}
+                </text>
+              ))
+            }
+            {
+              yearStats.map((stat, rowIndex) => (
+                <g>
+                  <text
+                    x="26"
+                    y={22 + rowIndex * 22 + 15}
+                    text-anchor="end"
+                    class="fill-current opacity-70"
+                    font-size="10"
+                    style="font-variant-numeric: tabular-nums;"
+                  >
+                    {stat.year}
+                  </text>
+                  {stat.months.map((words, monthIndex) => {
+                    const intensity = words > 0 ? Math.sqrt(words / maxMonthWords) : 0
+                    return (
+                      <rect
+                        x={32 + monthIndex * 28}
+                        y={22 + rowIndex * 22}
+                        width="22"
+                        height="19"
+                        rx="3"
+                        class="fill-current"
+                        opacity={words > 0 ? 0.14 + intensity * 0.78 : 0.06}
+                      >
+                        <title>{stat.year}-{String(monthIndex + 1).padStart(2, '0')}: {formatNumber(words)} words</title>
+                      </rect>
+                    )
+                  })}
+                </g>
+              ))
+            }
+          </svg>
+        </div>
+        <p class="mt-2 text-xs text-muted-foreground">Darker squares mean more words written that month.</p>
+      </div>
+
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10 lg:col-span-2">
+        <h3 class="mb-2 text-lg font-bold">Year by year</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-border/60 text-left text-xs uppercase tracking-wider text-muted-foreground">
+                <th class="py-1.5 pr-2 font-medium">Year</th>
+                <th class="py-1.5 pr-2 text-right font-medium">Posts</th>
+                <th class="py-1.5 pr-2 text-right font-medium">Words</th>
+                <th class="py-1.5 text-right font-medium">Min</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                [...yearStats].reverse().map((stat) => (
+                  <tr class="border-b border-border/30 last:border-0">
+                    <td class="py-1.5 pr-2 font-mono">{stat.year}</td>
+                    <td class="py-1.5 pr-2 text-right font-mono">{stat.posts}</td>
+                    <td class="py-1.5 pr-2 text-right font-mono">{formatNumber(stat.words)}</td>
+                    <td class="py-1.5 text-right font-mono">{stat.minutes}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="mb-12 grid gap-6 lg:grid-cols-2">
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+      <div class="mb-3 flex items-baseline justify-between gap-2">
+        <h2 class="text-xl font-bold">Reading</h2>
+        <Link href="/reading/" class="text-sm font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+          Reading page →
+        </Link>
+      </div>
+      <div class="mb-4 grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-lg bg-background/50 p-2">
+          <div class="text-2xl font-black">{readBooks.length}</div>
+          <div class="text-xs text-muted-foreground">books</div>
+        </div>
+        <div class="rounded-lg bg-background/50 p-2">
+          <div class="text-2xl font-black">{formatNumber(pagesRead)}</div>
+          <div class="text-xs text-muted-foreground">pages</div>
+        </div>
+        <div class="rounded-lg bg-background/50 p-2">
+          <div class="text-2xl font-black">{averageRating ? averageRating.toFixed(2) : '—'}</div>
+          <div class="text-xs text-muted-foreground">avg rating</div>
+        </div>
+      </div>
+      <div class="mb-4 space-y-1.5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Books per year</div>
+        {
+          booksByYear.map(([year, count]) => (
+            <div class="flex items-center gap-2 text-xs">
+              <span class="w-10 font-mono text-muted-foreground">{year}</span>
+              <div class="h-3 flex-1 rounded-sm bg-gray-200/70 dark:bg-gray-800/80">
+                <div
+                  class="h-full rounded-sm bg-[#723c0c] dark:bg-[#fcf9e6]"
+                  style={`width: ${(count / maxBooksYear) * 100}%`}
+                />
+              </div>
+              <span class="w-6 text-right font-mono text-muted-foreground">{count}</span>
+            </div>
+          ))
+        }
+      </div>
+      <div>
+        <div class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Most-read authors</div>
+        <div class="flex flex-wrap gap-2">
+          {
+            topAuthors.map(([author, count]) => (
+              <span class="rounded-full border border-border/60 px-2.5 py-1 text-xs">
+                {author} <span class="font-mono text-muted-foreground">{count}</span>
+              </span>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+      <div class="mb-3 flex items-baseline justify-between gap-2">
+        <h2 class="text-xl font-bold">Screen</h2>
+        <Link href="/watching/" class="text-sm font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+          Watching page →
+        </Link>
+      </div>
+      <div class="mb-4 grid grid-cols-3 gap-2 text-center">
+        <div class="rounded-lg bg-background/50 p-2">
+          <div class="text-2xl font-black">{screenStat.movies}</div>
+          <div class="text-xs text-muted-foreground">movies</div>
+        </div>
+        <div class="rounded-lg bg-background/50 p-2">
+          <div class="text-2xl font-black">{screenStat.shows}</div>
+          <div class="text-xs text-muted-foreground">shows</div>
+        </div>
+        <div class="rounded-lg bg-background/50 p-2">
+          <div class="text-2xl font-black">{screenStat.avg ? screenStat.avg.toFixed(1) : '—'}</div>
+          <div class="text-xs text-muted-foreground">avg rating</div>
+        </div>
+      </div>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <div class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Top movies</div>
+          <ol class="space-y-1 text-sm">
+            {
+              topMovies.map((movie, index) => (
+                <li class="flex items-baseline gap-2">
+                  <span class="w-4 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                  <a
+                    href={`https://www.imdb.com/title/${movie.data.imdb}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="min-w-0 flex-1 truncate hover:underline"
+                  >
+                    {movie.data.title}
+                  </a>
+                  <span class="font-mono text-xs text-[#723c0c] dark:text-[#f3c98b]">{movie.data.rating}/10</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+        <div>
+          <div class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Top shows</div>
+          <ol class="space-y-1 text-sm">
+            {
+              topShows.map((show, index) => (
+                <li class="flex items-baseline gap-2">
+                  <span class="w-4 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                  <a
+                    href={`https://www.imdb.com/title/${show.data.imdb}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="min-w-0 flex-1 truncate hover:underline"
+                  >
+                    {show.data.title}
+                  </a>
+                  <span class="font-mono text-xs text-[#723c0c] dark:text-[#f3c98b]">{show.data.rating}/10</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="mb-12 grid gap-6 lg:grid-cols-2">
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+      <h2 class="mb-3 text-xl font-bold">Top tags</h2>
+      <div class="space-y-2">
+        {
+          topTags.map(([tag, count]) => (
+            <div class="flex items-center gap-2 text-sm">
+              <Link href={`/tags/${tag}/`} class="w-28 shrink-0 truncate hover:underline">
+                #{tag}
+              </Link>
+              <div class="h-3.5 flex-1 rounded-sm bg-gray-200/70 dark:bg-gray-800/80">
+                <div
+                  class="h-full rounded-sm bg-[#723c0c] dark:bg-[#fcf9e6]"
+                  style={`width: ${(count / maxTagCount) * 100}%`}
+                />
+              </div>
+              <span class="w-5 text-right font-mono text-xs text-muted-foreground">{count}</span>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+      <div class="mb-3 flex items-baseline justify-between gap-2">
+        <h2 class="text-xl font-bold">Guestbook passport</h2>
+        <Link href="/guestbook/" class="text-sm font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+          Sign it →
+        </Link>
+      </div>
+      {
+        guestbook.available ? (
+          <div class="space-y-3">
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="rounded-lg bg-background/50 p-2">
+                <div class="text-2xl font-black">{guestbook.total}</div>
+                <div class="text-xs text-muted-foreground">stamps</div>
+              </div>
+              <div class="rounded-lg bg-background/50 p-2">
+                <div class="text-2xl font-black">{guestbook.countries}</div>
+                <div class="text-xs text-muted-foreground">countries</div>
+              </div>
+              <div class="rounded-lg bg-background/50 p-2">
+                <div class="text-2xl font-black">{guestbook.reactions}</div>
+                <div class="text-xs text-muted-foreground">visas</div>
+              </div>
+            </div>
+            {guestbook.countryCounts.length > 0 ? (
+              <div class="flex flex-wrap gap-2">
+                {guestbook.countryCounts.slice(0, 12).map((country) => (
+                  <span class="rounded-full border border-border/60 px-2.5 py-1 text-xs">
+                    {country.name} <span class="font-mono text-muted-foreground">{country.count}</span>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p class="text-sm text-muted-foreground">
+                No passport countries stamped yet — visitor locations are added automatically on new stamps (no IPs stored).
+              </p>
+            )}
+          </div>
+        ) : (
+          <p class="text-sm text-muted-foreground">Guestbook stats are unavailable right now — check the guestbook itself.</p>
+        )
+      }
+    </section>
+  </div>
+
+  <p class="mb-2 text-center text-xs text-muted-foreground">
+    All numbers are generated at build time from the blog, Hardcover, Trakt, guestbook, and Stories data.
+    Grab the raw data from the <Link href="/api/" class="underline underline-offset-2 hover:text-foreground">public JSON API</Link>.
+  </p>
+</Layout>

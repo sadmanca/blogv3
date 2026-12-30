@@ -54,6 +54,19 @@ import WebringBadge from "astro-webrings/badge";
     <SocialIcons links={SOCIAL_LINKS} />
   </div>
   
+  <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-4 text-xs text-muted-foreground">
+    <Link href="/stats/" class="hover:text-foreground hover:underline">Stats</Link>
+    <Link href="/watching/" class="hover:text-foreground hover:underline">Watching</Link>
+    <Link href="/changelog/" class="hover:text-foreground hover:underline">Changelog</Link>
+    <Link href="/colophon/" class="hover:text-foreground hover:underline">Colophon</Link>
+    <Link href="/api/" class="hover:text-foreground hover:underline">API</Link>
+    <Link href="/seasonal/" class="hover:text-foreground hover:underline">Seasonal</Link>
+    <Link href="/arcade/" class="hover:text-foreground hover:underline" title="Tiny games tucked away for the curious">Arcade</Link>
+    <button type="button" class="seasonal-toggle" data-seasonal-toggle aria-pressed="false" title="Turn on optional seasonal touches">
+      <span data-seasonal-toggle-label>Seasonal effects off</span>
+    </button>
+  </div>
+
   <!-- astro webring badges -->
   <div class="mt-2 flex justify-center items-center gap-3">
     <span class="text-sm tracking-wide font-medium text-muted-foreground">Astro Webrings</span>

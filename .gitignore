@@ -15,6 +15,7 @@ public/zbsearch-index.json
 public/zbsearch-static/
 src/generated/lqip-map.json
 src/generated/related-posts.json
+src/generated/last-modified.json
 public/og/
 public/sadman-gpt-index.json
 

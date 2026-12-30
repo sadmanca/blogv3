@@ -1,0 +1,607 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+
+const TRAKT_PROFILE = 'https://trakt.tv/users/sadmanca'
+
+const [movies, shows] = await Promise.all([
+  getCollection('trakt_watched_movies'),
+  getCollection('trakt_watched_shows'),
+])
+
+type MediaItem = {
+  key: string
+  type: 'movie' | 'show'
+  title: string
+  year: number
+  rating: number
+  lastWatchedAt: string
+  imdb: string
+  poster: string | null
+}
+
+type TraktEntry = {
+  data: {
+    id: string
+    title: string
+    year: number
+    rating: number
+    last_watched_at: string
+    poster: string | null
+    imdb: string
+  }
+}
+
+const toItem = (type: 'movie' | 'show') => (entry: TraktEntry): MediaItem => ({
+  key: `${type}:${entry.data.id}`,
+  type,
+  title: entry.data.title,
+  year: Number(entry.data.year) || 0,
+  rating: Number(entry.data.rating) || 0,
+  lastWatchedAt: entry.data.last_watched_at,
+  imdb: entry.data.imdb,
+  poster: entry.data.poster,
+})
+
+const allItems: MediaItem[] = [
+  ...movies.map(toItem('movie')),
+  ...shows.map(toItem('show')),
+]
+allItems.sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt))
+
+const rated = allItems.filter((item) => item.rating > 0)
+const averageRating = rated.length
+  ? rated.reduce((sum, item) => sum + item.rating, 0) / rated.length
+  : 0
+
+const moviesIn2026 = movies.filter((m) => new Date(m.data.last_watched_at).getUTCFullYear() === 2026).length
+const topMovie = [...movies]
+  .filter((m) => m.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))[0]
+const topShow = [...shows]
+  .filter((s) => s.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))[0]
+
+const numberFormat = new Intl.NumberFormat('en-US')
+const stats = [
+  {
+    label: 'Movies watched',
+    value: numberFormat.format(movies.length),
+    detail: `${moviesIn2026} in 2026`,
+    icon: 'lucide:film',
+  },
+  {
+    label: 'Shows watched',
+    value: numberFormat.format(shows.length),
+    detail: 'tracked on Trakt',
+    icon: 'lucide:tv',
+  },
+  {
+    label: 'Average rating',
+    value: averageRating ? averageRating.toFixed(1) : '—',
+    detail: `${numberFormat.format(rated.length)} rated titles`,
+    icon: 'lucide:star',
+  },
+  {
+    label: 'Highest rated',
+    value: topMovie ? topMovie.data.title : topShow ? topShow.data.title : '—',
+    detail: topMovie
+      ? `Movie · ${topMovie.data.rating}/10`
+      : topShow
+        ? `Show · ${topShow.data.rating}/10`
+        : 'no ratings yet',
+    icon: 'lucide:trophy',
+  },
+]
+
+// Ratings distribution (1–10) across movies + shows.
+const ratingCounts = Array.from({ length: 10 }, (_, index) => {
+  const value = index + 1
+  const movieCount = movies.filter((m) => Math.round(Number(m.data.rating)) === value).length
+  const showCount = shows.filter((s) => Math.round(Number(s.data.rating)) === value).length
+  return { value, movieCount, showCount, total: movieCount + showCount }
+})
+const maxRatingCount = Math.max(1, ...ratingCounts.map((row) => row.total))
+const unratedCount = allItems.filter((item) => item.rating <= 0).length
+
+const topMovies = [...movies]
+  .filter((m) => m.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+  .slice(0, 8)
+const topShows = [...shows]
+  .filter((s) => s.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+  .slice(0, 8)
+
+// Filter chips: types, ratings, decades.
+const decadeCounts = new Map<number, number>()
+for (const item of allItems) {
+  if (!item.year) continue
+  const decade = Math.floor(item.year / 10) * 10
+  decadeCounts.set(decade, (decadeCounts.get(decade) ?? 0) + 1)
+}
+const decades = [...decadeCounts.entries()].sort((a, b) => b[0] - a[0])
+const recentDecades = decades.slice(0, 6)
+const earlierDecades = decades.slice(6)
+const earlierCutoff = recentDecades.length ? recentDecades[recentDecades.length - 1][0] : 0
+const earlierCount = earlierDecades.reduce((sum, [, count]) => sum + count, 0)
+
+const ratingFilters = [
+  { key: 'all', label: 'Any rating' },
+  { key: '10', label: '10/10' },
+  { key: '9', label: '9+' },
+  { key: '8', label: '8+' },
+  { key: '7', label: '7+' },
+]
+const typeFilters = [
+  { key: 'all', label: 'All' },
+  { key: 'movie', label: 'Movies' },
+  { key: 'show', label: 'Shows' },
+]
+
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Watching"
+    description="Movies and shows Sadman has watched, tracked on Trakt — ratings, watch dates, and favourites."
+  />
+  <Breadcrumbs items={[{ label: 'Watching', icon: 'lucide:film' }]} />
+
+  <header class="mt-2 mb-8">
+    <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Watching</h1>
+        <p class="mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
+          Movies and shows I've watched, tracked on Trakt. Ratings, watch dates, and favourites — all in one place.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <a
+          href={TRAKT_PROFILE}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 rounded-full bg-[#723c0c] px-4 py-1.5 text-sm font-semibold text-[#fcf9e6] transition-opacity hover:opacity-85 dark:bg-[#fcf9e6] dark:text-[#723c0c]"
+        >
+          <Icon name="lucide:tv" class="h-4 w-4" />
+          Trakt profile
+          <Icon name="lucide:arrow-up-right" class="h-3.5 w-3.5 opacity-80" />
+        </a>
+        <a
+          href="/blog/what-i-watched-in-2025/"
+          class="inline-flex items-center rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6] dark:hover:bg-[#723c0c]/40"
+        >
+          2025 on screen
+        </a>
+        <a
+          href="/reading/"
+          class="inline-flex items-center rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6] dark:hover:bg-[#723c0c]/40"
+        >
+          Reading instead
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <section aria-label="Watching stats" class="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {
+      stats.map((stat) => (
+        <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+          <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+            <Icon name={stat.icon} class="h-3.5 w-3.5" />
+            {stat.label}
+          </div>
+          <div
+            class:list={[
+              'mt-2 truncate font-black leading-tight sm:text-3xl',
+              stat.value.length > 8 ? 'text-lg sm:text-2xl' : stat.value.length > 6 ? 'text-xl' : 'text-2xl',
+            ]}
+            title={stat.value}
+          >
+            {stat.value}
+          </div>
+          <div class="mt-1 text-xs text-muted-foreground sm:text-sm">{stat.detail}</div>
+        </div>
+      ))
+    }
+  </section>
+
+  <div class="mb-10 grid gap-6 lg:grid-cols-5">
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10 lg:col-span-3">
+      <div class="mb-3 flex items-baseline justify-between gap-2">
+        <h2 class="text-xl font-bold">Ratings distribution</h2>
+        <span class="text-xs text-muted-foreground">{numberFormat.format(unratedCount)} unrated</span>
+      </div>
+      <div class="space-y-1.5">
+        {
+          [...ratingCounts].reverse().map((row) => (
+            <div class="flex items-center gap-2 text-xs">
+              <span class="w-5 text-right font-mono font-semibold text-muted-foreground">{row.value}</span>
+              <div class="flex h-4 flex-1 overflow-hidden rounded-sm bg-gray-200/70 dark:bg-gray-800/80">
+                <div
+                  class="h-full bg-[#723c0c] dark:bg-[#fcf9e6]"
+                  style={`width: ${(row.movieCount / maxRatingCount) * 100}%`}
+                  title={`${row.movieCount} movies rated ${row.value}/10`}
+                />
+                <div
+                  class="h-full bg-[#c98a4b] dark:bg-[#c9a26b]"
+                  style={`width: ${(row.showCount / maxRatingCount) * 100}%`}
+                  title={`${row.showCount} shows rated ${row.value}/10`}
+                />
+              </div>
+              <span class="w-8 text-right font-mono text-muted-foreground">{row.total || ''}</span>
+            </div>
+          ))
+        }
+      </div>
+      <div class="mt-3 flex items-center gap-4 text-xs text-muted-foreground">
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-[#723c0c] dark:bg-[#fcf9e6]"></span> Movies</span>
+        <span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-[#c98a4b] dark:bg-[#c9a26b]"></span> Shows</span>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10 lg:col-span-2">
+      <h2 class="mb-3 text-xl font-bold">Top rated</h2>
+      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+        <div>
+          <h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Movies</h3>
+          <ol class="space-y-1 text-sm">
+            {
+              topMovies.slice(0, 5).map((movie, index) => (
+                <li class="flex items-baseline gap-2">
+                  <span class="w-4 shrink-0 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                  <a
+                    href={`https://www.imdb.com/title/${movie.data.imdb}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="min-w-0 flex-1 truncate hover:underline"
+                    title={`${movie.data.title} (${movie.data.year})`}
+                  >
+                    {movie.data.title}
+                  </a>
+                  <span class="shrink-0 font-mono text-xs font-semibold text-[#723c0c] dark:text-[#f3c98b]">{movie.data.rating}/10</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+        <div>
+          <h3 class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Shows</h3>
+          <ol class="space-y-1 text-sm">
+            {
+              topShows.slice(0, 5).map((show, index) => (
+                <li class="flex items-baseline gap-2">
+                  <span class="w-4 shrink-0 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                  <a
+                    href={`https://www.imdb.com/title/${show.data.imdb}/`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="min-w-0 flex-1 truncate hover:underline"
+                    title={`${show.data.title} (${show.data.year})`}
+                  >
+                    {show.data.title}
+                  </a>
+                  <span class="shrink-0 font-mono text-xs font-semibold text-[#723c0c] dark:text-[#f3c98b]">{show.data.rating}/10</span>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section aria-labelledby="watching-library-heading">
+    <div class="mb-3 flex flex-wrap items-end justify-between gap-2">
+      <div>
+        <h2 id="watching-library-heading" class="text-2xl font-bold">Movies &amp; shows</h2>
+        <p class="text-sm text-muted-foreground">
+          {numberFormat.format(allItems.length)} titles — filter by type, rating, or decade; click a poster to zoom.
+        </p>
+      </div>
+      <a
+        href={TRAKT_PROFILE}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="inline-flex items-center gap-1 text-sm font-medium text-[#723c0c] underline-offset-2 hover:underline dark:text-[#e39a59]"
+      >
+        View history on Trakt
+        <Icon name="lucide:arrow-up-right" class="h-3.5 w-3.5" />
+      </a>
+    </div>
+
+    <div
+      class="mb-4 space-y-2"
+      data-media-filter-root
+      data-earlier-cutoff={earlierCutoff}
+    >
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by type">
+        {
+          typeFilters.map((filter) => (
+            <button
+              type="button"
+              class:list={['media-filter', filter.key === 'all' && 'is-active']}
+              data-media-type={filter.key}
+              aria-pressed={filter.key === 'all' ? 'true' : 'false'}
+            >
+              {filter.label}
+              <span class="media-filter-count">
+                {filter.key === 'all' ? allItems.length : filter.key === 'movie' ? movies.length : shows.length}
+              </span>
+            </button>
+          ))
+        }
+        <span class="mx-1 hidden h-4 w-px bg-border sm:inline-block" aria-hidden="true" />
+        {
+          ratingFilters.map((filter) => (
+            <button
+              type="button"
+              class:list={['media-filter', filter.key === 'all' && 'is-active']}
+              data-media-rating={filter.key}
+              aria-pressed={filter.key === 'all' ? 'true' : 'false'}
+            >
+              {filter.label}
+            </button>
+          ))
+        }
+      </div>
+      <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter by decade">
+        <button type="button" class="media-filter is-active" data-media-decade="all" aria-pressed="true">
+          Any year
+        </button>
+        {
+          recentDecades.map(([decade, count]) => (
+            <button type="button" class="media-filter" data-media-decade={String(decade)} aria-pressed="false">
+              {decade}s <span class="media-filter-count">{count}</span>
+            </button>
+          ))
+        }
+        {
+          earlierCount > 0 && (
+            <button type="button" class="media-filter" data-media-decade="earlier" aria-pressed="false">
+              Earlier <span class="media-filter-count">{earlierCount}</span>
+            </button>
+          )
+        }
+        <span class="ml-auto text-xs text-muted-foreground" data-media-count aria-live="polite">
+          Showing {numberFormat.format(allItems.length)} of {numberFormat.format(allItems.length)}
+        </span>
+      </div>
+    </div>
+
+    <div
+      class="media-grid"
+      data-media-grid
+    >
+      {
+        allItems.map((item) => {
+          const decade = item.year ? Math.floor(item.year / 10) * 10 : 0
+          return (
+            <div
+              class="media-card grid-card flex flex-col items-center group"
+              data-media-item
+              data-media-item-type={item.type}
+              data-media-item-rating={item.rating}
+              data-media-item-year={item.year}
+              data-media-item-decade={decade}
+            >
+              <div class="relative h-36 w-24">
+                <div class="relative h-full w-full transform transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-20">
+                  <div class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900">
+                    <div class="flex h-12 w-12 items-center justify-center rounded-xl">
+                      <Icon name="lucide:image" class="h-10 w-10 text-gray-400 dark:text-gray-700" />
+                    </div>
+                  </div>
+                  {item.poster && (
+                    <img
+                      src={item.poster}
+                      alt={item.title}
+                      class="zoomable-image zoom-image h-full w-full rounded-md object-cover"
+                      title={item.title}
+                      width={101}
+                      height={150}
+                      loading="lazy"
+                      decoding="async"
+                      data-zoom-hires={item.poster.replace('/w200/', '/w780/')}
+                    />
+                  )}
+                </div>
+              </div>
+              <div class="mt-1 w-full text-center">
+                <a
+                  href={`https://www.imdb.com/title/${item.imdb}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="line-clamp-2 block text-sm font-bold underline leading-tight"
+                  style="text-underline-offset: 2px;"
+                  title={`${item.title} (${item.year || '—'})`}
+                >
+                  {item.title}
+                </a>
+                <span class="mt-0.5 block text-xs text-muted-foreground leading-tight">
+                  {item.year || '—'} · {item.type === 'movie' ? 'Movie' : 'Show'}
+                </span>
+                <span
+                  class="mt-0.5 inline-flex items-center justify-center gap-1 text-xs font-semibold text-[#723c0c] dark:text-[#f3c98b]"
+                  title={`Rating given: ${item.rating}/10`}
+                >
+                  {item.rating > 0 ? `★ ${item.rating}/10` : 'Unrated'}
+                </span>
+              </div>
+            </div>
+          )
+        })
+      }
+    </div>
+    <p class="mt-4 hidden text-center text-sm text-muted-foreground" data-media-empty>
+      No titles match those filters — try widening your search.
+    </p>
+  </section>
+</Layout>
+
+<style>
+  .line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    opacity: 1;
+    transition: opacity 0.5s ease-in-out;
+    position: relative;
+    z-index: 1;
+  }
+  .placeholder.is-loaded {
+    display: none;
+  }
+  .zoomable-image {
+    opacity: 0;
+    transition: opacity 0.5s ease-in-out;
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2;
+  }
+  .zoomable-image.loaded {
+    opacity: 1;
+  }
+  .media-grid {
+    display: grid;
+    gap: 0.75rem 0.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr));
+  }
+  .media-card[hidden] {
+    display: none !important;
+  }
+  .media-filter {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 9999px;
+    border: 1px solid color-mix(in oklab, #723c0c 25%, transparent);
+    background-color: color-mix(in oklab, #fcf9e6 45%, transparent);
+    color: #723c0c;
+    padding: 0.25rem 0.7rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease;
+  }
+  .media-filter:hover {
+    background-color: color-mix(in oklab, #723c0c 12%, transparent);
+  }
+  .media-filter:focus-visible {
+    outline: 2px solid #723c0c;
+    outline-offset: 2px;
+  }
+  .media-filter.is-active {
+    background-color: #723c0c;
+    border-color: #723c0c;
+    color: #fcf9e6;
+  }
+  :global([data-theme='dark']) .media-filter {
+    border-color: color-mix(in oklab, #fcf9e6 25%, transparent);
+    background-color: color-mix(in oklab, #723c0c 25%, transparent);
+    color: #fcf9e6;
+  }
+  :global([data-theme='dark']) .media-filter:hover {
+    background-color: color-mix(in oklab, #723c0c 45%, transparent);
+  }
+  :global([data-theme='dark']) .media-filter.is-active {
+    background-color: #fcf9e6;
+    border-color: #fcf9e6;
+    color: #723c0c;
+  }
+  .media-filter-count {
+    font-size: 0.7rem;
+    font-weight: 500;
+    opacity: 0.75;
+    font-variant-numeric: tabular-nums;
+  }
+</style>
+
+<script is:inline data-astro-rerun>
+  (() => {
+    document.querySelectorAll('[data-media-filter-root]').forEach((root) => {
+      if (root.dataset.filterReady === 'true') return
+      root.dataset.filterReady = 'true'
+      const section = root.parentElement
+      const items = Array.from(section.querySelectorAll('[data-media-item]'))
+      const typeButtons = Array.from(root.querySelectorAll('[data-media-type]'))
+      const ratingButtons = Array.from(root.querySelectorAll('[data-media-rating]'))
+      const decadeButtons = Array.from(root.querySelectorAll('[data-media-decade]'))
+      const countEl = root.querySelector('[data-media-count]')
+      const emptyEl = section.querySelector('[data-media-empty]')
+      const cutoff = Number(root.dataset.earlierCutoff || '0')
+      const state = { type: 'all', rating: 'all', decade: 'all' }
+
+      const setPressed = (buttons, attr, activeKey) => {
+        buttons.forEach((btn) => {
+          const active = btn.getAttribute(attr) === activeKey
+          btn.classList.toggle('is-active', active)
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false')
+        })
+      }
+
+      const apply = () => {
+        let visible = 0
+        items.forEach((item) => {
+          const type = item.dataset.mediaItemType
+          const rating = Number(item.dataset.mediaItemRating || '0')
+          const decade = Number(item.dataset.mediaItemDecade || '0')
+          const matchesType = state.type === 'all' || type === state.type
+          let matchesRating = true
+          if (state.rating === '10') matchesRating = rating === 10
+          else if (state.rating !== 'all') matchesRating = rating >= Number(state.rating)
+          let matchesDecade = true
+          if (state.decade === 'earlier') matchesDecade = decade > 0 && cutoff > 0 && decade < cutoff
+          else if (state.decade !== 'all') matchesDecade = String(decade) === state.decade
+          const show = matchesType && matchesRating && matchesDecade
+          item.hidden = !show
+          if (show) visible += 1
+        })
+        if (countEl) {
+          countEl.textContent = `Showing ${visible.toLocaleString('en-US')} of ${items.length.toLocaleString('en-US')}`
+        }
+        if (emptyEl) emptyEl.hidden = visible > 0
+      }
+
+      typeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.type = btn.getAttribute('data-media-type') || 'all'
+          setPressed(typeButtons, 'data-media-type', state.type)
+          apply()
+        })
+      })
+      ratingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.rating = btn.getAttribute('data-media-rating') || 'all'
+          setPressed(ratingButtons, 'data-media-rating', state.rating)
+          apply()
+        })
+      })
+      decadeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.decade = btn.getAttribute('data-media-decade') || 'all'
+          setPressed(decadeButtons, 'data-media-decade', state.decade)
+          apply()
+        })
+      })
+    })
+  })()
+</script>

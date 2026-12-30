@@ -40,6 +40,8 @@ export interface GuestbookEntry {
   name: string
   website: string | null
   location: string | null
+  /** Coarse country inferred from Cloudflare edge headers at sign time (ISO 3166-1 alpha-2). */
+  country?: string | null
   currently: string | null
   message: string
   emblem: EmblemId
@@ -57,6 +59,7 @@ export interface PublicEntry {
   name: string
   website: string | null
   location: string | null
+  country?: string | null
   currently: string | null
   message: string
   emblem: EmblemId
@@ -70,9 +73,17 @@ export interface PublicEntry {
 export interface GuestbookStats {
   total: number
   places: number
+  countries: number
   reactions: number
   emblems: Record<string, number>
   years: Record<string, number>
+}
+
+export function getCountryFlag(code: string | null | undefined): string {
+  if (!code || !/^[a-z]{2}$/i.test(code)) return '🌐'
+  return String.fromCodePoint(
+    ...[...code.toUpperCase()].map((char) => 0x1f1e6 + char.charCodeAt(0) - 65),
+  )
 }
 
 export interface GuestbookPayload {

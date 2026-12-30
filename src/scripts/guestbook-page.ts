@@ -1,3 +1,4 @@
+import worldMapData from '@/data/world-map.json'
 import {
   EMBLEMS,
   INKS,
@@ -5,6 +6,7 @@ import {
   buildMrz,
   formatEntryDate,
   formatStampDate,
+  getCountryFlag,
   getEmblem,
   getInk,
   getSticker,
@@ -128,6 +130,10 @@ export function initGuestbookPage(root: HTMLElement): Cleanup {
   const loadingEl = q<HTMLElement>('[data-gb-loading]')
   const loadErrorEl = q<HTMLElement>('[data-gb-load-error]')
   const emptyEl = q<HTMLElement>('[data-gb-empty]')
+  const memoryHost = q<HTMLElement>('[data-gb-memory]')
+  const mapEl = q<HTMLElement>('[data-gb-map]')
+  const mapLegendEl = q<HTMLElement>('[data-gb-map-legend]')
+  const mapSummaryEl = q<HTMLElement>('[data-gb-map-summary]')
   const statsEls = {
     total: q<HTMLElement>('[data-gb-stat="total"]'),
     places: q<HTMLElement>('[data-gb-stat="places"]'),
@@ -139,7 +145,7 @@ export function initGuestbookPage(root: HTMLElement): Cleanup {
   const entriesContainer: HTMLElement = entriesEl
 
   let entries: PublicEntry[] = []
-  let stats: GuestbookStats = { total: 0, places: 0, reactions: 0, emblems: {}, years: {} }
+  let stats: GuestbookStats = { total: 0, places: 0, countries: 0, reactions: 0, emblems: {}, years: {} }
   let selectedEmblem: EmblemId = 'star'
   let selectedInk: InkId = 'violet'
   let voted = readVoted()
@@ -328,7 +334,12 @@ export function initGuestbookPage(root: HTMLElement): Cleanup {
       else dd.append(value)
       list.append(dt, dd)
     }
-    addField('Home port', entry.location || 'Unknown')
+    addField(
+      'Home port',
+      [entry.location || 'Unknown', entry.country ? getCountryFlag(entry.country) : '']
+        .filter(Boolean)
+        .join(' '),
+    )
     addField('Date of entry', formatEntryDate(entry.createdAt))
     if (entry.currently) addField('Currently', entry.currently)
     if (entry.website) {
@@ -390,8 +401,164 @@ export function initGuestbookPage(root: HTMLElement): Cleanup {
     if (statsEls.reactions) statsEls.reactions.textContent = String(stats.reactions)
   }
 
+  function renderMemories() {
+    if (!memoryHost) return
+    memoryHost.replaceChildren()
+    const now = Date.now()
+    const oldestFirst = [...entries].sort(
+      (a, b) => new Date(a.createdAt).valueOf() - new Date(b.createdAt).valueOf(),
+    )
+    const eligible = oldestFirst.filter(
+      (entry) => now - new Date(entry.createdAt).valueOf() >= 365 * 24 * 60 * 60 * 1000,
+    )
+    if (eligible.length === 0) {
+      const empty = createEl('div', 'gb-memory-empty')
+      const oldest = oldestFirst[0]
+      if (oldest) {
+        const ageDays = Math.max(
+          0,
+          Math.floor((now - new Date(oldest.createdAt).valueOf()) / (24 * 60 * 60 * 1000)),
+        )
+        empty.append(
+          createEl('strong', null, 'No year-old stamps yet.'),
+          createEl(
+            'span',
+            null,
+            ageDays > 0
+              ? ` The oldest stamp is ${ageDays} day${ageDays === 1 ? '' : 's'} young — come back next year for a throwback.`
+              : ' The guestbook is just getting started — sign today and visit next year.',
+          ),
+        )
+      } else {
+        empty.textContent = 'No stamps yet — sign today and visit next year for a throwback.'
+      }
+      memoryHost.append(empty)
+      return
+    }
+    const daySeed = new Date().toISOString().slice(0, 10)
+    const seed = hashString(`${daySeed}:${eligible.map((entry) => entry.id).join(',')}`)
+    const pick = eligible[seed % eligible.length]
+    const pageNumbers = getPageNumbers()
+    const card = createEl('article', 'gb-memory-card')
+    const stamp = createEl('div', 'gb-memory-stamp')
+    stamp.setAttribute('aria-hidden', 'true')
+    stamp.innerHTML = renderStampSvg({
+      uid: `memory-${pick.id}`,
+      seed: pick.seed,
+      ink: pick.ink,
+      emblem: pick.emblem,
+      dateLabel: formatStampDate(pick.createdAt),
+    })
+    const body = createEl('div', 'gb-memory-body')
+    const where = [pick.location, pick.country ? getCountryFlag(pick.country) : '']
+      .filter(Boolean)
+      .join(' ')
+    const meta = createEl(
+      'div',
+      'gb-memory-meta',
+      `${formatEntryDate(pick.createdAt)}${where ? ` · ${where}` : ''}`,
+    )
+    const quote = createEl('blockquote', 'gb-memory-message')
+    const excerpt =
+      pick.message.length > 220 ? `${pick.message.slice(0, 219).trimEnd()}…` : pick.message
+    quote.textContent = `“${excerpt}”`
+    const foot = createEl('div', 'gb-memory-footer')
+    foot.append(
+      createEl('span', 'gb-memory-name', `— ${pick.name}`),
+      (() => {
+        const link = createEl('a', 'gb-memory-link', `Visit stamp No. ${pageNumbers.get(pick.id) ?? '0001'} →`)
+        link.href = `#entry-${pick.id}`
+        return link
+      })(),
+    )
+    body.append(createEl('div', 'gb-memory-kicker', 'From the archive'), meta, quote, foot)
+    card.append(stamp, body)
+    memoryHost.append(card)
+  }
+
+  function renderMap() {
+    if (!mapEl) return
+    const counts = new Map<string, number>()
+    for (const entry of entries) {
+      const code = typeof entry.country === 'string' ? entry.country.toUpperCase() : ''
+      if (code && worldMapData.countries[code as keyof typeof worldMapData.countries]) {
+        counts.set(code, (counts.get(code) ?? 0) + 1)
+      }
+    }
+    const countryCount = counts.size
+    if (mapSummaryEl) {
+      mapSummaryEl.textContent =
+        countryCount > 0
+          ? `Stamps from ${countryCount} ${countryCount === 1 ? 'country' : 'countries'}`
+          : 'Stamps from 0 countries — be the first to light up the map'
+    }
+    mapEl.setAttribute('aria-label',
+      countryCount > 0
+        ? `Dotted world map showing guestbook stamps from ${countryCount} countries`
+        : 'Dotted world map of guestbook stamps; no countries stamped yet',
+    )
+    const ns = 'http://www.w3.org/2000/svg'
+    const svg = document.createElementNS(ns, 'svg')
+    svg.setAttribute('viewBox', `0 0 ${worldMapData.width} ${worldMapData.height}`)
+    svg.setAttribute('class', 'gb-map-svg')
+    svg.setAttribute('aria-hidden', 'true')
+    const dots = document.createElementNS(ns, 'path')
+    dots.setAttribute('d', worldMapData.dots.map(([x, y]) => `M${x} ${y}h.01`).join(''))
+    dots.setAttribute('class', 'gb-map-dots')
+    dots.setAttribute('stroke-width', '0.62')
+    dots.setAttribute('stroke-linecap', 'round')
+    dots.setAttribute('fill', 'none')
+    svg.append(dots)
+    for (const [code, count] of [...counts.entries()].sort((a, b) => b[1] - a[1])) {
+      const coords = worldMapData.countries[code as keyof typeof worldMapData.countries]
+      if (!coords) continue
+      const [x, y] = coords
+      const pin = document.createElementNS(ns, 'g')
+      pin.setAttribute('class', 'gb-map-pin')
+      const halo = document.createElementNS(ns, 'circle')
+      halo.setAttribute('cx', String(x))
+      halo.setAttribute('cy', String(y))
+      halo.setAttribute('r', String(1.7 + Math.min(2.6, Math.sqrt(count) * 0.75)))
+      halo.setAttribute('class', 'gb-map-pin-halo')
+      const dot = document.createElementNS(ns, 'circle')
+      dot.setAttribute('cx', String(x))
+      dot.setAttribute('cy', String(y))
+      dot.setAttribute('r', String(0.95 + Math.min(1.6, Math.sqrt(count) * 0.4)))
+      dot.setAttribute('class', 'gb-map-pin-dot')
+      const title = document.createElementNS(ns, 'title')
+      const name = worldMapData.names[code as keyof typeof worldMapData.names] ?? code
+      title.textContent = `${name}: ${count} ${count === 1 ? 'stamp' : 'stamps'}`
+      pin.append(halo, dot, title)
+      svg.append(pin)
+    }
+    mapEl.replaceChildren(svg)
+    if (!mapLegendEl) return
+    mapLegendEl.replaceChildren()
+    if (counts.size === 0) {
+      const empty = createEl(
+        'p',
+        'gb-map-empty',
+        'No passport countries yet — new stamps add a coarse country from Cloudflare edge headers (no IP stored).',
+      )
+      mapLegendEl.append(empty)
+      return
+    }
+    for (const [code, count] of [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))) {
+      const name = worldMapData.names[code as keyof typeof worldMapData.names] ?? code
+      const chip = createEl('span', 'gb-map-chip')
+      chip.append(
+        createEl('span', 'gb-map-chip-flag', getCountryFlag(code)),
+        createEl('span', 'gb-map-chip-name', name),
+        createEl('span', 'gb-map-chip-count', String(count)),
+      )
+      mapLegendEl.append(chip)
+    }
+  }
+
   function renderAll() {
     updateStats()
+    renderMemories()
+    renderMap()
     const pageNumbers = getPageNumbers()
     const pinned = entries.filter((entry) => entry.pinned)
     const regular = entries.filter((entry) => !entry.pinned)

@@ -41,53 +41,23 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
   - Optional minor date mismatches from the import (not blocking): All Systems Red (1 day), The Three-Body Problem (5 days), Invincible Compendium Vol. 2 (duplicate Goodreads reads vs single Hardcover date).
   - Note: `/blog/what-i-read-in-2024/` currently shows 44 books in the year grid (60 cover cards total) vs 45 on Goodreads because two of the three books above are 2024 reads; after fixing + resyncing it will show 46 (includes one Hardcover-only 2024 read).
 
-## New pages & mini-apps (queued)
+## Current batch (shipped 2026-12-30)
 
-- [ ] **`/stats` — “sadman.ca by the numbers”** (S/M)
-  - Auto-generate from build data: posts + words + reading time by year (writing heatmap), books read, movies/shows watched, tags, guestbook signatures, Stories count.
-  - Pure static SVG charts, zero client JS. On-brand for someone who builds dashboards; doubles as the data source for annual “What I read/watched” posts.
-- [ ] **`/media` or `/watching` — public media library** (M)
-  - Reading has a page, Trakt data only appears inside two posts. Add a browseable movies/shows library with filters (year, type, rating), ratings distribution, and top-rated lists.
-  - Could merge reading + watching into one `/library` page with tabs, plus an auto-generated yearly wrap-up.
-- [ ] **Guestbook passport map** (M)
-  - Guestbook is already a passport: add coarse country/region to new entries using Cloudflare edge headers (no IP stored, no geolocation prompt) and render a dotted world map of “stamps from N countries”.
-  - Extends existing KV schema, admin CLI, and stats.
-- [ ] **`/changelog` + `/colophon`** (S)
-  - Hand-curated “What’s new on sadman.ca” page (new features, design updates, new sections) and a colophon page describing the stack.
-  - Common on personal dev sites, shows the craft behind the site, gives a place to document the guestbook/SadmanGPT/stories work.
-- [ ] **Public JSON API + docs page** (S/M)
-  - `/api/posts.json`, `/api/reading.json`, `/api/watching.json` with CORS, caching, and ETag; document on an `/api` page.
-  - Data is already generated at build time — expose it for other people’s projects.
-- [ ] **Guestbook memories** (S)
-  - “A year ago in the guestbook…” card on `/guestbook/` or the homepage showing a random older signature/stamp (from KV entries with `createdAt` older than a year; deterministic-or-random pick with a “read more stamps” link). Cheap, charming, surfaces history. Could also feed an “On this day” card later.
-- [ ] **Seasonal / easter-egg touches** (S/M, expandable)
-  - Small **opt-in** seasonal flourishes around the existing `StarSprite` / theme system, Google-doodle-style: New Year star burst, birthday banner, Konami-code mini page, etc. Goal: as many different holidays/days/themes/small touches as possible without hurting readability/perf (respect `prefers-reduced-motion`, toggle in footer/More or theme menu, localStorage preference).
-  - Data options to evaluate:
-    - `date-holidays` npm package (offline, hundreds of countries/regions, public holidays + observances; good for build-time dataset)
-    - Nager.Date (`https://date.nager.at/api/v3/PublicHolidays/{year}/{countryCode}`, free, no key, ~100+ countries) for public holidays
-    - Calendarific (keyed API, 230+ countries + observances) if we want a hosted source
-    - Wikipedia lists (`List of multinational festivals and observances`, `List of minor secular observances`, `UN observance days`) and fun-day sources (daysoftheyear.com / nationaldaycalendar.com) for quirky micro-holidays and internet days
-    - Lunar/movable feasts (Eid, Diwali, Lunar New Year, Easter, Thanksgiving, etc.) need computed dates or a small generated table per year.
-  - Implementation sketch: `src/data/seasonal-themes.ts` registry of date rules + theme key + tiny visual touch (e.g., star sparkle overlay on logo/masthead, snow dots, confetti burst, colored accent, birthday banner for Sadman’s birthday, pride/awareness palettes, Konami listener → hidden mini page). Prefer 5–10 high-delight touches first, then expand calendar (e.g., monthly/fun days), with a `/seasonal` or settings toggle.
-- [ ] **Tiny finishing touches** (S each)
-  - [ ] OpenSearch XML for browser site-search
-  - [ ] `/.well-known/security.txt`
-  - [ ] `humans.txt`
-  - [ ] Review `/404` page — make sure it has search/random-post suggestions (improve if missing)
-  - [ ] **Post footer “Edit on GitHub / Suggest changes” + last commit** (S) — repo is public, so add a post-footer ink/source path link (`src/content/blog/<dir>/index.mdx` on `github.com/sadmanca/blogv3`, edit URL) and optionally the last commit/date that touched the post. Low effort, invites corrections, demonstrates open source.
+- [x] **`/stats/` — “By the numbers”** — build-time dashboard, pure static SVG charts (writing-by-year bars, month×year heatmap, year table, reading + screen panels, tag bars, guestbook passport panel), zero page JS; linked from footer, More dropdown, 404, command palette, `/api/`.
+- [x] **`/watching/` — public media library** — Trakt movies + shows library with stats row, static ratings-distribution bars (movies vs shows), top-rated movie/show lists, client filters by type/rating/decade, TMDB posters with `zoom-image` + `data-zoom-hires`; `/media` redirects here.
+- [x] **Guestbook passport map** — coarse ISO alpha-2 `country` stored from Cloudflare edge headers (`request.cf.country` / `cf-ipcountry`; no IP stored, no prompt) on new entries; stats count distinct countries; dotted world map rendered from committed `src/data/world-map.json` (3,716 land dots, 250 country pins), country flag/name chips, “Stamps from N countries”; admin CLI `country <id> <CC|none>`; entry cards show flag next to Home port.
+- [x] **`/changelog/` + `/colophon/`** — curated What’s new timeline (`src/data/changelog.ts`) and stack/typography/credits colophon.
+- [x] **Public JSON API + docs** — `/api/posts.json`, `/api/reading.json`, `/api/watching.json` (build-time generated) + `/api/` docs page; CORS (`Access-Control-Allow-Origin: *`, exposes `ETag, Last-Modified`) and 1h cache + 24h SWR in `public/_headers`.
+- [x] **Guestbook memories** — “A year ago in the guestbook…” card (`[data-gb-memory]`), deterministic per-day pick among entries ≥365 days old, stamp + excerpt + permalink, friendly empty state until entries age.
+- [x] **Seasonal / easter-egg touches (opt-in)** — `src/data/seasonal-themes.ts` (~96 special-date themes: fixed dates, spans, nth weekdays, Easter computus, day-of-year, lunar tables 2026–2030, site-iversary Aug 17, optional personal birthday; 4 ambient seasons; priority-based conflict resolution), `src/scripts/controllers/seasonal.ts`, `src/styles/seasonal.css`; localStorage `sadman:seasonal:v1` default off; footer toggle + `/seasonal/` page with next-year calendar; tints logo dot, homepage masthead `[data-seasonal-masthead]` badge, CSS particle overlays (static under reduced motion); Konami code listener → `sadman:konami`, confetti, toast linking to `/arcade/?konami=1`. Data researched from public holiday calendars/lunar tables via temporary `.cache/worldmap-tools` (`date-holidays`) — no new project deps.
+- [x] **Tiny finishing touches** — OpenSearch XML (`public/opensearch.xml` + `<link rel="search">`), `/search/` landing that auto-opens the palette with `?q=`, `public/.well-known/security.txt`, `public/humans.txt`, improved `/404` (search, random post, latest 3, quick links incl. Stats + Arcade), post-footer “Last updated … · View source · Suggest changes on GitHub” via `scripts/last-modified.mjs` → `src/generated/last-modified.json`.
+- [x] **Slightly-hidden mini games** — `/arcade/` with zero-dep vanilla games (Book Spine Stack canvas stacker, Post Guess hangman on post titles, Typing Sprint on post descriptions), localStorage bests/streaks, copy-score buttons, keyboard + touch controls, reduced-motion aware; entry points footer, 404, ⌘K `>arcade` / “Play mini games”, More dropdown, Konami code secret `?konami=1`.
+- [x] Verified locally: `astro check` + `astro build`, Puppeteer/API suite (watching filters, stats zero-JS, API shapes/CORS headers, post edit links, 404, search `?q=`, seasonal toggle/masthead/Konami, all 3 arcade games, guestbook memory + map + country header) and screenshots.
+- [ ] Push → Workers Builds auto-deploy → live verification (cache-busted pages/API, IndexNow cache regenerated)
 
-## Mini games / Easter eggs (queued)
+## Mini games / Easter eggs — possible future additions
 
-- [ ] **Slightly-hidden mini games for readers** (M)
-  - Goal: fun, tiny, fast, mobile/keyboard friendly, no external deps, respects reduced-motion; should feel like Easter eggs — discoverable off to the side, not in the main nav and not totally buried.
-  - Entry points to consider: a tiny “Arcade” / pixel/joystick link in the footer or More dropdown, a secret command in the ⌘K palette (e.g. `>play`), a hidden trigger (logo clicks / Konami code), and a link from the 404 page; a `/arcade/` or `/play/` page collecting them.
-  - Candidate games (pick 2–3 small ones first):
-    - **Book Spine Stack** — stack falling book covers from the reading library without toppling; score + localStorage best.
-    - **Post Guess / Headline Hangman** — guess a post title or tag from masked letters; pulls from build-time post data.
-    - **Guestbook Passport Memory** — match visitor stamps/flags pairs.
-    - **Typing Sprint** — type a sentence from a favourite post, WPM/accuracy score.
-    - **Sadman trivia** — 5-question quiz generated from post metadata/tags.
-  - Nice details: high-score stored in localStorage, no sign-in, subtle site theming (warm reading palette), accessible controls, share/copy score button.
+- [ ] Guestbook Passport Memory (match visitor stamps/flags pairs) and Sadman trivia (generated from post metadata) as extra `/arcade/` games later.
 
 ## Earlier brainstorm ideas (not yet scheduled)
 

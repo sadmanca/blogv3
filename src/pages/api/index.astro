@@ -1,0 +1,154 @@
+---
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { Icon } from '@twodft/astro-icon/components'
+
+const endpoints = [
+  {
+    path: '/api/posts.json',
+    title: 'Posts',
+    description: 'Every published blog post with metadata, tags, authors, word count, and reading time.',
+    shape: `{
+  "site": "https://sadman.ca",
+  "generatedAt": "2026-12-30T00:00:00.000Z",
+  "count": 26,
+  "posts": [
+    {
+      "id": "what-i-read-in-2025",
+      "title": "What I read in 2025",
+      "description": "…",
+      "url": "https://sadman.ca/blog/what-i-read-in-2025/",
+      "date": "2026-01-03T00:00:00.000Z",
+      "tags": ["personal", "reviews", "books"],
+      "authors": ["Sadman Hossain"],
+      "wordCount": 1234,
+      "readingTime": "6 min"
+    }
+  ]
+}`,
+  },
+  {
+    path: '/api/reading.json',
+    title: 'Reading',
+    description: 'Books read, mirrored from Hardcover, with ratings, dates, pages, and cover URLs.',
+    shape: `{
+  "site": "https://sadman.ca",
+  "profile": { "hardcover": "https://hardcover.app/@sadmanca", "url": "…" },
+  "stats": { "booksRead": 135, "pagesRead": 55114, "ratedBooks": 133, "averageRating": 3.63 },
+  "books": [
+    {
+      "id": "383587",
+      "title": "11/22/63",
+      "author": "Stephen King",
+      "rating": 0,
+      "dateRead": "2026-06-19",
+      "pages": 880,
+      "url": "https://hardcover.app/books/11-22-63",
+      "cover": "https://sadman.ca/hardcover-covers/383587.webp",
+      "coverLarge": "…"
+    }
+  ]
+}`,
+  },
+  {
+    path: '/api/watching.json',
+    title: 'Watching',
+    description: 'Watched movies and shows from Trakt, with ratings, watch dates, and IMDb links.',
+    shape: `{
+  "site": "https://sadman.ca",
+  "profile": { "trakt": "https://trakt.tv/users/sadmanca", "url": "…" },
+  "stats": { "movies": 468, "shows": 87, "rated": 428, "averageRating": 7.16 },
+  "movies": [
+    {
+      "id": "tt1234567",
+      "type": "movie",
+      "title": "Example",
+      "year": 2025,
+      "rating": 8,
+      "lastWatchedAt": "2025-12-31T00:00:00.000Z",
+      "imdb": "tt1234567",
+      "imdbUrl": "https://www.imdb.com/title/tt1234567/",
+      "poster": "https://image.tmdb.org/t/p/w200/…"
+    }
+  ],
+  "shows": []
+}`,
+  },
+]
+---
+
+<Layout class="max-w-4xl">
+  <PageHead
+    slot="head"
+    title="Public API"
+    description="Read-only JSON endpoints for posts, reading, and watching data on sadman.ca."
+  />
+  <Breadcrumbs items={[{ label: 'API', icon: 'lucide:braces' }]} />
+
+  <header class="space-y-3">
+    <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Public JSON API</h1>
+    <p class="max-w-2xl text-muted-foreground">
+      Read-only, static JSON endpoints for my blog posts, reading list, and watching history.
+      No API key, no rate limit headaches. Responses are <code>GET</code>-only, support CORS
+      (<code>Access-Control-Allow-Origin: *</code>), are cached for an hour, and get
+      <code>ETag</code> / <code>Last-Modified</code> headers from Cloudflare's static asset layer
+      for conditional requests.
+    </p>
+  </header>
+
+  <section class="grid gap-3">
+    {
+      endpoints.map((endpoint) => (
+        <a
+          href={endpoint.path}
+          class="group flex items-center justify-between gap-3 rounded-xl border border-border/70 p-4 transition-colors hover:border-foreground/30"
+        >
+          <div>
+            <h2 class="flex items-center gap-2 text-lg font-bold">
+              <code class="rounded bg-muted px-1.5 py-0.5 text-sm">GET</code>
+              {endpoint.path}
+            </h2>
+            <p class="mt-1 text-sm text-muted-foreground">{endpoint.description}</p>
+          </div>
+          <Icon
+            name="lucide:arrow-up-right"
+            class="size-4 shrink-0 text-muted-foreground transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+          />
+        </a>
+      ))
+    }
+  </section>
+
+  <section class="space-y-4">
+    <h2 class="text-2xl font-bold">Quick start</h2>
+    <pre class="overflow-x-auto rounded-xl border border-border/70 bg-muted/40 p-4 text-sm"><code>curl https://sadman.ca/api/posts.json
+curl https://sadman.ca/api/reading.json
+curl https://sadman.ca/api/watching.json</code></pre>
+    <p class="text-sm text-muted-foreground">
+      The responses are generated at build time from the same data that powers the site
+      (Hardcover for reading, Trakt for watching). They're free to use for personal projects
+      with a link back to <a href="/" class="underline underline-offset-2">sadman.ca</a>.
+      For richer machine-readable feeds, see <a href="/feed.json" class="underline underline-offset-2">JSON Feed</a>,
+      <a href="/rss.xml" class="underline underline-offset-2">RSS</a>,
+      <a href="/guestbook/feed.json" class="underline underline-offset-2">guestbook JSON Feed</a>, and
+      <a href="/link-previews.json" class="underline underline-offset-2">link previews</a>.
+    </p>
+  </section>
+
+  <section class="space-y-6">
+    <h2 class="text-2xl font-bold">Endpoints</h2>
+    {
+      endpoints.map((endpoint) => (
+        <div class="space-y-2">
+          <h3 class="flex items-center gap-2 text-lg font-bold">
+            <code class="rounded bg-muted px-1.5 py-0.5 text-sm">{endpoint.path}</code>
+            <span class="text-muted-foreground">— {endpoint.title}</span>
+          </h3>
+          <p class="text-sm text-muted-foreground">{endpoint.description}</p>
+          <pre class="overflow-x-auto rounded-xl border border-border/70 bg-muted/40 p-4 text-xs leading-relaxed"><code>{endpoint.shape}</code></pre>
+        </div>
+      ))
+    }
+  </section>
+</Layout>

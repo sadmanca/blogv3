@@ -1,0 +1,78 @@
+---
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { CHANGELOG } from '@/data/changelog'
+
+const formatLabel = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+---
+
+<Layout class="max-w-3xl">
+  <PageHead
+    slot="head"
+    title="Changelog"
+    description="What's new on sadman.ca — new features, design updates, and fixes."
+  />
+  <Breadcrumbs items={[{ label: 'Changelog', icon: 'lucide:list' }]} />
+
+  <header class="mt-2">
+    <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Changelog</h1>
+    <p class="mt-2 max-w-2xl text-muted-foreground">
+      What's new on sadman.ca — new features, design updates, and small things that make the site nicer.
+      For the tools behind it, see the <Link href="/colophon/" class="underline underline-offset-2">colophon</Link>.
+    </p>
+  </header>
+
+  <ol class="relative space-y-6 border-l border-border/70 pl-5">
+    {
+      CHANGELOG.map((entry) => (
+        <li class="relative">
+          <span
+            class="absolute -left-[1.72rem] top-1.5 flex size-3.5 items-center justify-center rounded-full border-2 border-background bg-[#723c0c] dark:bg-[#f3c98b]"
+            aria-hidden="true"
+          />
+          <article class="rounded-xl border border-border/70 p-4">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <time datetime={entry.date} class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                {formatLabel(entry.date)}
+              </time>
+              {
+                entry.tags.map((tag) => (
+                  <span class="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                    #{tag}
+                  </span>
+                ))
+              }
+            </div>
+            <h2 class="mt-1.5 text-xl font-bold">
+              {entry.href ? (
+                <Link href={entry.href} class="hover:underline">
+                  {entry.title}
+                </Link>
+              ) : (
+                entry.title
+              )}
+            </h2>
+            <p class="mt-1 text-sm text-muted-foreground">{entry.description}</p>
+            <ul class="mt-3 space-y-1.5 text-sm">
+              {entry.items.map((item) => (
+                <li class="flex items-start gap-2">
+                  <Icon name="lucide:check" class="mt-0.5 size-3.5 shrink-0 text-[#723c0c] dark:text-[#f3c98b]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
+        </li>
+      ))
+    }
+  </ol>
+</Layout>

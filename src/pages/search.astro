@@ -1,0 +1,65 @@
+---
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import PageHead from '@/components/page-head.astro'
+import { buttonVariants } from '@/components/ui/button'
+import Layout from '@/layouts/layout.astro'
+import { getRecentPosts, getSortedTags } from '@/lib/data-utils'
+import { formatDate } from '@/lib/utils'
+
+const recentPosts = await getRecentPosts(5)
+const tags = (await getSortedTags()).slice(0, 12)
+---
+
+<Layout class="max-w-3xl">
+  <PageHead slot="head" title="Search" description="Search posts on sadman.ca with the command palette." />
+  <Breadcrumbs items={[{ label: 'Search', icon: 'lucide:search' }]} />
+
+  <section class="space-y-4">
+    <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Search</h1>
+    <p class="max-w-2xl text-muted-foreground">
+      Press <kbd class="rounded border border-border/60 bg-muted/60 px-1.5 py-0.5 font-sans text-xs">Ctrl</kbd>
+      <kbd class="rounded border border-border/60 bg-muted/60 px-1.5 py-0.5 font-sans text-xs">⌘</kbd>
+      <kbd class="rounded border border-border/60 bg-muted/60 px-1.5 py-0.5 font-sans text-xs">K</kbd>
+      anywhere on the site, or open the search palette below. Search results are highlighted instantly as you type.
+    </p>
+    <div class="flex flex-wrap items-center gap-2">
+      <button type="button" class={buttonVariants({ variant: 'default' })} data-search-open>
+        Open search
+      </button>
+      <a href="#recent" class={buttonVariants({ variant: 'outline' })}>Browse recent posts</a>
+    </div>
+  </section>
+
+  <section id="recent" class="space-y-3">
+    <h2 class="text-2xl font-bold">Recent posts</h2>
+    <ul class="divide-y divide-border/60">
+      {
+        recentPosts.map((post) => (
+          <li class="py-2.5">
+            <Link href={`/blog/${post.id}/`} class="font-medium hover:underline">
+              {post.data.title}
+            </Link>
+            <span class="ml-2 text-sm text-muted-foreground">{formatDate(post.data.date)}</span>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="space-y-2">
+    <h2 class="text-lg font-semibold">Browse by tag</h2>
+    <div class="flex flex-wrap gap-2">
+      {
+        tags.map(({ tag, count }) => (
+          <Link
+            href={`/tags/${tag}/`}
+            class="rounded-full border border-border/60 px-3 py-1 text-sm text-muted-foreground hover:border-foreground/40 hover:text-foreground"
+          >
+            #{tag} <span class="text-xs opacity-70">{count}</span>
+          </Link>
+        ))
+      }
+    </div>
+  </section>
+</Layout>

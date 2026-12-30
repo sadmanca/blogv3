@@ -67,6 +67,19 @@ import { EMBLEMS, INKS } from '@/lib/guestbook-shared'
     </div>
   </section>
 
+  <section class="gb-memory-section" data-gb-memory-section aria-labelledby="gb-memory-title">
+    <div class="gb-section-head">
+      <div>
+        <h2 id="gb-memory-title" class="gb-section-title">
+          <Icon name="lucide:history" class="size-4" />
+          A year ago in the guestbook…
+        </h2>
+        <p>A random throwback stamp from the archives</p>
+      </div>
+    </div>
+    <div class="gb-memory-host" data-gb-memory></div>
+  </section>
+
   <section id="gb-sign" class="gb-sign-section" aria-labelledby="gb-sign-title">
     <div class="gb-form-card">
       <div class="gb-form-head">
@@ -242,6 +255,22 @@ import { EMBLEMS, INKS } from '@/lib/guestbook-shared'
       </div>
     </div>
     <div class="gb-hall-grid" data-gb-hall></div>
+  </section>
+
+  <section class="gb-map-section" data-gb-map-section aria-labelledby="gb-map-title">
+    <div class="gb-section-head">
+      <div>
+        <h2 id="gb-map-title" class="gb-section-title">
+          <Icon name="lucide:globe" class="size-4" />
+          Passport map
+        </h2>
+        <p data-gb-map-summary>Stamps from around the world</p>
+      </div>
+    </div>
+    <div class="gb-map-card">
+      <div class="gb-map" data-gb-map role="img" aria-label="Dotted world map of guestbook stamps"></div>
+      <div class="gb-map-legend" data-gb-map-legend></div>
+    </div>
   </section>
 
   <section id="stamps" class="gb-wall" aria-labelledby="gb-wall-title">

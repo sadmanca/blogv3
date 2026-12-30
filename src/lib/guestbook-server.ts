@@ -54,6 +54,13 @@ function isEntry(value: unknown): value is GuestbookEntry {
   )
 }
 
+function normalizeCountry(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const code = value.trim().toUpperCase()
+  if (!/^[A-Z]{2}$/.test(code) || code === 'XX' || code === 'T1') return null
+  return code
+}
+
 function normalizeEntry(raw: GuestbookEntry): GuestbookEntry {
   return {
     id: raw.id,
@@ -61,6 +68,7 @@ function normalizeEntry(raw: GuestbookEntry): GuestbookEntry {
     name: raw.name,
     website: typeof raw.website === 'string' && raw.website ? raw.website : null,
     location: typeof raw.location === 'string' && raw.location ? raw.location : null,
+    country: normalizeCountry(raw.country),
     currently: typeof raw.currently === 'string' && raw.currently ? raw.currently : null,
     message: raw.message,
     emblem: (EMBLEM_IDS.has(raw.emblem) ? raw.emblem : 'star') as EmblemId,
@@ -121,6 +129,7 @@ export function toPublicEntry(entry: GuestbookEntry): PublicEntry {
     name: entry.name,
     website: entry.website,
     location: entry.location,
+    country: entry.country ?? null,
     currently: entry.currently,
     message: entry.message,
     emblem: entry.emblem,
@@ -134,12 +143,15 @@ export function toPublicEntry(entry: GuestbookEntry): PublicEntry {
 
 export function computeGuestbookStats(entries: GuestbookEntry[]): GuestbookStats {
   const places = new Set<string>()
+  const countries = new Set<string>()
   const emblems: Record<string, number> = {}
   const years: Record<string, number> = {}
   let reactions = 0
   for (const entry of entries) {
     if (entry.status === 'hidden') continue
     if (entry.location) places.add(entry.location.trim().toLowerCase())
+    const country = normalizeCountry(entry.country)
+    if (country) countries.add(country)
     emblems[entry.emblem] = (emblems[entry.emblem] ?? 0) + 1
     const year = String(new Date(entry.createdAt).getUTCFullYear() || '')
     if (year) years[year] = (years[year] ?? 0) + 1
@@ -148,6 +160,7 @@ export function computeGuestbookStats(entries: GuestbookEntry[]): GuestbookStats
   return {
     total: entries.filter((entry) => entry.status !== 'hidden').length,
     places: places.size,
+    countries: countries.size,
     reactions,
     emblems,
     years,
@@ -205,6 +218,7 @@ export interface NewGuestbookInput {
   name: string
   website: string | null
   location: string | null
+  country?: string | null
   currently: string | null
   message: string
   emblem: EmblemId
@@ -302,6 +316,7 @@ export async function createGuestbookEntry(
     name: input.name,
     website: input.website,
     location: input.location,
+    country: normalizeCountry(input.country),
     currently: input.currently,
     message: input.message,
     emblem: input.emblem,
@@ -343,6 +358,15 @@ export function getClientIp(request: Request): string {
     request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     'anonymous'
   )
+}
+
+/**
+ * Coarse country from Cloudflare's edge metadata (no IP stored, no
+ * geolocation prompt). Returns null for unknown/local requests.
+ */
+export function getClientCountry(request: Request): string | null {
+  const cf = (request as Request & { cf?: { country?: string } }).cf
+  return normalizeCountry(cf?.country || request.headers.get('cf-ipcountry'))
 }
 
 export async function applyRateLimit(

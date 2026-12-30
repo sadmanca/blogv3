@@ -1,0 +1,5 @@
+Contact: mailto:sadman.hossain@mail.utoronto.ca
+Expires: 2028-12-31T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://sadman.ca/.well-known/security.txt
+Policy: https://sadman.ca/about/

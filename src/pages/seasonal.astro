@@ -1,0 +1,170 @@
+---
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { SEASONAL_THEMES, getActiveTheme, type SeasonalTheme } from '@/data/seasonal-themes'
+
+const now = new Date()
+const currentTheme = getActiveTheme(now)
+const nextYear = now.getFullYear() + 1
+
+const pad2 = (value: number) => String(value).padStart(2, '0')
+const keyOf = (date: Date) =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`
+
+type Occurrence = { start: string; end: string; theme: SeasonalTheme }
+const occurrences: Occurrence[] = []
+for (const theme of SEASONAL_THEMES) {
+  if (theme.priority < 1) continue
+  let rangeStart: string | null = null
+  let rangeEnd: string | null = null
+  const cursor = new Date(nextYear, 0, 1, 12)
+  while (cursor.getFullYear() === nextYear) {
+    if (theme.match(cursor)) {
+      const key = keyOf(cursor)
+      if (!rangeStart) rangeStart = key
+      rangeEnd = key
+    } else if (rangeStart && rangeEnd) {
+      occurrences.push({ start: rangeStart, end: rangeEnd, theme })
+      rangeStart = null
+      rangeEnd = null
+    }
+    cursor.setDate(cursor.getDate() + 1)
+  }
+  if (rangeStart && rangeEnd) occurrences.push({ start: rangeStart, end: rangeEnd, theme })
+}
+occurrences.sort((a, b) => a.start.localeCompare(b.start) || b.theme.priority - a.theme.priority)
+
+const formatDay = (key: string) =>
+  new Date(`${key}T12:00:00Z`).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+const formatRange = (start: string, end: string) =>
+  start === end ? formatDay(start) : `${formatDay(start)} – ${formatDay(end)}`
+
+const specialThemes = SEASONAL_THEMES.filter((theme) => theme.priority >= 1)
+const effectLabels: Record<string, string> = {
+  fall: 'falling glyphs',
+  rise: 'rising glyphs',
+  twinkle: 'twinkling glyphs',
+  burst: 'sparkle bursts',
+}
+---
+
+<Layout class="max-w-4xl">
+  <PageHead
+    slot="head"
+    title="Seasonal touches"
+    description="Optional holiday and everyday seasonal touches for sadman.ca — opt in, opt out anytime."
+  />
+  <Breadcrumbs items={[{ label: 'Seasonal', icon: 'lucide:sparkles' }]} />
+
+  <header class="mt-2 space-y-4">
+    <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Seasonal touches</h1>
+    <p class="max-w-2xl text-muted-foreground">
+      A little like opening Google on a holiday: tiny, optional flourishes that show up around the site
+      when a date calls for it — fireworks on New Year's, hearts on Valentine's Day, leaves in autumn,
+      snow in winter, and plenty of odd little days in between.
+    </p>
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        class="inline-flex items-center gap-1.5 rounded-full bg-[#723c0c] px-4 py-2 text-sm font-semibold text-[#fcf9e6] transition-opacity hover:opacity-85 dark:bg-[#fcf9e6] dark:text-[#723c0c]"
+        data-seasonal-toggle
+        aria-pressed="false"
+      >
+        <Icon name="lucide:sparkles" class="size-4" />
+        <span data-seasonal-toggle-label>Seasonal effects off</span>
+      </button>
+      <Link
+        href="/arcade/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-4 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+      >
+        <Icon name="lucide:gamepad-2" class="size-4" />
+        Arcade
+      </Link>
+    </div>
+    <p class="text-xs text-muted-foreground">
+      Opt-in and stored only in this browser (localStorage). Nothing runs or loads for visitors who
+      don't turn it on; reduced-motion preferences are respected. Today's theme (as of the latest build):
+      <span data-seasonal-status class="font-medium text-foreground">
+        {currentTheme ? `${currentTheme.emoji} ${currentTheme.name}` : 'none'}
+      </span>.
+    </p>
+  </header>
+
+  <section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">Special days</div>
+      <div class="mt-1 text-3xl font-black">{specialThemes.length}+</div>
+      <div class="mt-1 text-xs text-muted-foreground">holidays, festivals, fun days &amp; more</div>
+    </div>
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">Effects</div>
+      <div class="mt-1 text-3xl font-black">4</div>
+      <div class="mt-1 text-xs text-muted-foreground">falling · rising · twinkling · bursts</div>
+    </div>
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">Ambient seasons</div>
+      <div class="mt-1 text-3xl font-black">4</div>
+      <div class="mt-1 text-xs text-muted-foreground">spring, summer, autumn, winter</div>
+    </div>
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">Easter eggs</div>
+      <div class="mt-1 text-3xl font-black">🕹️</div>
+      <div class="mt-1 text-xs text-muted-foreground">try the Konami code somewhere</div>
+    </div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-2xl font-bold">Try it out</h2>
+    <p class="max-w-2xl text-sm text-muted-foreground">
+      Turn seasonal effects on above — the page will pick up today's theme (or the nearest seasonal
+      backdrop) and apply an accent, a few gentle particles, and a badge in the homepage masthead.
+      You can also flip the switch any time from the footer.
+    </p>
+  </section>
+
+  <section class="space-y-3">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <h2 class="text-2xl font-bold">{nextYear} calendar</h2>
+      <span class="text-xs text-muted-foreground">Dates that depend on moon sighting can vary by ±1 day locally.</span>
+    </div>
+    <div class="overflow-hidden rounded-xl border border-border/70">
+      <ul class="divide-y divide-border/60">
+        {
+          occurrences.map(({ start, end, theme }) => (
+            <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm">
+              <span class="w-28 shrink-0 font-mono text-xs text-muted-foreground">
+                {formatRange(start, end)}
+              </span>
+              <span class="inline-flex items-center gap-1.5 font-semibold">
+                <span aria-hidden="true">{theme.emoji}</span>
+                {theme.name}
+              </span>
+              <span class="text-xs text-muted-foreground">
+                {effectLabels[theme.effect]} · {theme.glyphs.slice(0, 3).join(' ')}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="space-y-3">
+    <h2 class="text-2xl font-bold">How it works</h2>
+    <div class="prose max-w-none text-sm dark:prose-invert">
+      <ul>
+        <li>The theme list lives in <code>src/data/seasonal-themes.ts</code>; fixed dates, nth-weekday rules, Easter, solstices, and a small table of lunar dates power the calendar.</li>
+        <li>Checking the box (footer toggle or button above) stores your preference in localStorage; by default nothing is enabled and no extra scripts or particles run.</li>
+        <li>Active themes tint the logo dot, add a small badge to the homepage masthead, and release a handful of lightweight CSS-animated particles. <code>prefers-reduced-motion</code> shows a static version.</li>
+        <li>Worldwide holiday dates were cross-checked against public holiday calendars; lunar dates (Lunar New Year, Eid, Holi, Diwali, Mid-Autumn, Hanukkah) are approximate to ±1 day depending on local moon sighting. The site-iversary runs on August 17 (the first post date); a personal birthday theme can be switched on in the theme file.</li>
+      </ul>
+    </div>
+  </section>
+</Layout>

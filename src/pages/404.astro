@@ -3,27 +3,68 @@ import Breadcrumbs from '@/components/breadcrumbs.astro'
 import Link from '@/components/link.astro'
 import PageHead from '@/components/page-head.astro'
 import { buttonVariants } from '@/components/ui/button'
+import { Icon } from '@twodft/astro-icon/components'
 import Layout from '@/layouts/layout.astro'
-import { cn } from '@/lib/utils'
+import { getRecentPosts } from '@/lib/data-utils'
+import { formatDate } from '@/lib/utils'
+
+const recentPosts = await getRecentPosts(3)
 ---
 
 <Layout class="max-w-3xl">
   <PageHead slot="head" title="404" />
   <Breadcrumbs items={[{ label: '???', icon: 'lucide:circle-help' }]} />
 
-  <section
-    class="flex flex-col items-center justify-center gap-y-4 text-center"
-  >
-    <div class="max-w-md">
-      <h1 class="mb-4 text-3xl font-medium">404: Page not found</h1>
-      <p class="prose">Oops! The page you're looking for doesn't exist.</p>
+  <section class="flex flex-col items-center justify-center gap-y-5 text-center">
+    <div class="max-w-lg">
+      <p class="mb-2 font-mono text-sm tracking-[0.3em] text-muted-foreground">LOST IN THE STACK</p>
+      <h1 class="mb-3 text-4xl font-black tracking-tight sm:text-5xl">404: Page not found</h1>
+      <p class="prose mx-auto">
+        Oops! The page you're looking for doesn't exist — maybe it moved, or the link took a wrong turn.
+        Try searching, jump to a random post, or pick up one of the trails below.
+      </p>
     </div>
-    <Link
-      href="/"
-      class={cn(buttonVariants({ variant: 'outline' }), 'flex gap-x-1.5 group')}
-    >
-      <span class="transition-transform group-hover:-translate-x-1">&larr;</span
-      > Go to home page
-    </Link>
+
+    <div class="flex flex-wrap items-center justify-center gap-2">
+      <button type="button" class={buttonVariants({ variant: 'default' })} data-search-open>
+        <Icon name="lucide:search" class="mr-1.5 size-4" />
+        Search posts
+      </button>
+      <a href="#" class={buttonVariants({ variant: 'outline' })} data-random-post>
+        <Icon name="lucide:shuffle" class="mr-1.5 size-4" />
+        Random post
+      </a>
+      <Link href="/" class={buttonVariants({ variant: 'outline' })}>
+        <Icon name="lucide:house" class="mr-1.5 size-4" />
+        Home
+      </Link>
+    </div>
+
+    <div class="w-full rounded-xl border border-border/70 p-4 text-left">
+      <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+        Recently on the blog
+      </h2>
+      <ul class="divide-y divide-border/60">
+        {
+          recentPosts.map((post) => (
+            <li class="flex flex-wrap items-baseline justify-between gap-x-3 py-2">
+              <Link href={`/blog/${post.id}/`} class="font-medium hover:underline">
+                {post.data.title}
+              </Link>
+              <span class="text-xs text-muted-foreground">{formatDate(post.data.date)}</span>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+      <Link href="/blog/" class="hover:text-foreground hover:underline">All posts</Link>
+      <Link href="/tags/" class="hover:text-foreground hover:underline">Tags</Link>
+      <Link href="/reading/" class="hover:text-foreground hover:underline">Reading</Link>
+      <Link href="/guestbook/" class="hover:text-foreground hover:underline">Guestbook</Link>
+      <Link href="/stats/" class="hover:text-foreground hover:underline">Stats</Link>
+      <Link href="/arcade/" class="hover:text-foreground hover:underline" title="Psst — there are mini games here">Arcade</Link>
+    </div>
   </section>
 </Layout>

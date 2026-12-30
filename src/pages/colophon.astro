@@ -1,0 +1,91 @@
+---
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+---
+
+<Layout class="max-w-3xl">
+  <PageHead
+    slot="head"
+    title="Colophon"
+    description="How sadman.ca is built — the stack, tools, typography, and credits behind the site."
+  />
+  <Breadcrumbs items={[{ label: 'Colophon', icon: 'lucide:info' }]} />
+
+  <header class="mt-2">
+    <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Colophon</h1>
+    <p class="mt-2 max-w-2xl text-muted-foreground">
+      The stack, tools, and small decisions behind sadman.ca. It's a personal site, so it's also a
+      playground for things I want to learn and ship.
+    </p>
+  </header>
+
+  <div class="prose max-w-none dark:prose-invert">
+    <h2>Site</h2>
+    <ul>
+      <li><strong>Framework:</strong> <a href="https://astro.build">Astro 7</a> with MDX, React islands for the story viewer, and TypeScript.</li>
+      <li><strong>Hosting:</strong> <a href="https://workers.cloudflare.com/">Cloudflare Workers</a> + static assets via <code>@astrojs/cloudflare</code> v15, auto-deployed from <code>main</code> by Workers Builds.</li>
+      <li><strong>Styling:</strong> <a href="https://tailwindcss.com">Tailwind CSS 4</a> plus a small layer of custom CSS for the reading palette, typography, and micro-interactions.</li>
+      <li><strong>Content:</strong> blog posts live in <code>src/content/blog</code> as MDX; reading data comes from <a href="https://hardcover.app/@sadmanca">Hardcover</a>, screen history from <a href="https://trakt.tv/users/sadmanca">Trakt</a>, and visitor stamps from a Cloudflare KV-backed guestbook.</li>
+      <li><strong>Source:</strong> open on <a href="https://github.com/sadmanca/blogv3">GitHub</a> — corrections and suggestions are welcome via the edit links at the bottom of each post.</li>
+    </ul>
+
+    <h2>Build-time machinery</h2>
+    <ul>
+      <li><strong>Feeds & previews:</strong> full-content <a href="/rss.xml">RSS</a> and <a href="/feed.json">JSON Feed</a>, link previews, and <Link href="/api/">public JSON endpoints</Link>.</li>
+      <li><strong>OG cards:</strong> rendered at build time with Satori + Resvg using committed Bricolage Grotesque and Inter fonts.</li>
+      <li><strong>Stories:</strong> curated highlights rendered with <a href="https://ramka.dev">Ramka</a>, lazy-loaded only when opened.</li>
+      <li><strong>SadmanGPT:</strong> retrieval-augmented chat over post chunks using Workers AI embeddings and streaming answers from Workers AI models.</li>
+      <li><strong>Astro integrations:</strong> <code>astro-auto-import</code> for shared MDX components, <code>astro-indexnow</code> for search-engine pings on Workers Builds, and <code>astro-dither</code> for the homepage aurora masthead.</li>
+      <li><strong>Images:</strong> LQIP placeholders, compile-time optimization, and MediumZoom high-resolution previews for book covers and posters.</li>
+      <li><strong>Stats & archive:</strong> built from the site&#39;s own data — see <Link href="/stats/">stats</Link>, <Link href="/stories/">stories</Link>, and the <Link href="/changelog/">changelog</Link>.</li>
+    </ul>
+
+    <h2>Typography</h2>
+    <ul>
+      <li><strong>Headings & UI:</strong> Bricolage Grotesque</li>
+      <li><strong>Body:</strong> Inter Variable</li>
+      <li><strong>Code:</strong> Iosevka</li>
+      <li><strong>Guestbook handwriting:</strong> Caveat</li>
+    </ul>
+
+    <h2>Colophon notes</h2>
+    <p>
+      No analytics-required features, no accounts, and no tracking pixels beyond basic privacy-friendly page
+      analytics. Everything that can be static is static; small interactive touches (search palette, stories,
+      guestbook, reading progress) load their JavaScript only when needed. Seasonal touches and mini games are
+      opt-in and tucked off to the side.
+    </p>
+
+    <h2>Credits</h2>
+    <p>
+      Built with gratitude to the open-source maintainers behind Astro, Cloudflare Workers, Tailwind CSS, Satori,
+      Resvg, Ramka, astro-dither, astro-auto-import, astro-indexnow, Medium Zoom, Lucide icons, Tabler icons,
+      Simple Icons, and the many libraries in <code>package.json</code>. Book data thanks to Hardcover; film and
+      TV metadata thanks to Trakt and TMDB.
+    </p>
+  </div>
+
+  <div class="flex flex-wrap gap-2 text-sm">
+    <Link
+      href="https://github.com/sadmanca/blogv3"
+      class="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3.5 py-1.5 font-medium hover:border-foreground/40"
+    >
+      <Icon name="lucide:github" class="size-4" /> Source on GitHub
+    </Link>
+    <Link
+      href="/changelog/"
+      class="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3.5 py-1.5 font-medium hover:border-foreground/40"
+    >
+      <Icon name="lucide:list" class="size-4" /> Changelog
+    </Link>
+    <Link
+      href="/humans.txt"
+      class="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3.5 py-1.5 font-medium hover:border-foreground/40"
+    >
+      <Icon name="lucide:file-text" class="size-4" /> humans.txt
+    </Link>
+  </div>
+</Layout>

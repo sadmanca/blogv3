@@ -3,6 +3,7 @@ import {
   applyRateLimit,
   computeGuestbookStats,
   createGuestbookEntry,
+  getClientCountry,
   getClientIp,
   getPublicPayload,
   listAllEntries,
@@ -90,7 +91,8 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   try {
-    const entry = await createGuestbookEntry(kv, validation.value)
+    const country = getClientCountry(request)
+    const entry = await createGuestbookEntry(kv, { ...validation.value, country })
     const listed = await listAllEntries(kv)
     // KV list results can lag a fresh put; make sure the signer's new entry is
     // merged into the response stats.
