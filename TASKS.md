@@ -7,12 +7,11 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 
 ## In progress
 
-- [ ] **Compact reading “Recent activity”** — switched `/reading/` to a 2-column compact row layout (small covers, one badge/title line + time/rating/author line), 6 items with latest-per-book; much shorter than the card grid.
-- [ ] **Astro integrations**
-  - [x] `astro-auto-import@0.6.0` (before `mdx()`): auto-imports the 9 MDX components (`Callout`, `Code`, `CodeToggle`, `GoodreadsGrid`, `TraktGrid`, `Timeline`, `TimelineEntry`, `Marquee`, `RedditPost`); removed 44 manual MDX import lines across 19 posts.
-  - [x] `astro-indexnow@2.3.10`: key file `public/<key>.txt` added; submits changed HTML from `buildOutputDir: ./.cloudflare/output/v1/workers/default/assets`; enabled on Workers Builds (`WORKERS_CI=1`) or locally with `INDEXNOW_ENABLED=true`; cache `.astro-indexnow-cache.json` committed (needs real run after deploy + commit cache).
-  - [x] `astro-dither@0.1.0`: `DitherAurora` masthead banner added to the top of the homepage bio card (purple palette matching the site accent; aria-hidden, reduced-motion supported).
-  - [ ] Verify `astro check`, build, browser tests, commit + deploy + live checks.
+- [x] **Compact reading “Recent activity”** (commit `1c39934`, deployed + verified live: 6 rows in 2 columns, ~58px rows, section ~226px tall vs the old card grid)
+- [x] **Astro integrations** (commit `1c39934`, Workers Build success, deployment `7c36f18a…`, live checks passed)
+  - [x] `astro-auto-import@0.6.0` (before `mdx()`): auto-imports the 9 MDX components (`Callout`, `Code`, `CodeToggle`, `GoodreadsGrid`, `TraktGrid`, `Timeline`, `TimelineEntry`, `Marquee`, `RedditPost`); removed 44 manual MDX import lines across 19 posts; live Callout/Timeline/RedditPost/Marquee/GoodreadsGrid render verified.
+  - [x] `astro-indexnow@2.3.10`: key file `public/d72f5e4d6efbc450ac22f0b9ed40293b.txt` live (200); scans the 58 HTML routes in `.cloudflare/output/v1/workers/default/assets`; submits only on Workers Builds (`WORKERS_CI=1`/`CI=true`) or locally with `INDEXNOW_ENABLED=true` (`INDEXNOW_DRY_RUN=true` for a no-op plan); `.astro-indexnow-cache.json` committed with 58 hashes (regenerate via a local build/dry plan or hash script when pages change).
+  - [x] `astro-dither@0.1.0`: `DitherAurora` masthead banner at the top of the homepage bio card (purple palette matching site accent, 112px mobile / 144px desktop, aria-hidden canvas, reduced-motion supported); live canvas + zero console errors verified.
 
 ## Current batch (shipped)
 
@@ -59,6 +58,17 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 - [ ] **Public JSON API + docs page** (S/M)
   - `/api/posts.json`, `/api/reading.json`, `/api/watching.json` with CORS, caching, and ETag; document on an `/api` page.
   - Data is already generated at build time — expose it for other people’s projects.
+- [ ] **Guestbook memories** (S)
+  - “A year ago in the guestbook…” card on `/guestbook/` or the homepage showing a random older signature/stamp (from KV entries with `createdAt` older than a year; deterministic-or-random pick with a “read more stamps” link). Cheap, charming, surfaces history. Could also feed an “On this day” card later.
+- [ ] **Seasonal / easter-egg touches** (S/M, expandable)
+  - Small **opt-in** seasonal flourishes around the existing `StarSprite` / theme system, Google-doodle-style: New Year star burst, birthday banner, Konami-code mini page, etc. Goal: as many different holidays/days/themes/small touches as possible without hurting readability/perf (respect `prefers-reduced-motion`, toggle in footer/More or theme menu, localStorage preference).
+  - Data options to evaluate:
+    - `date-holidays` npm package (offline, hundreds of countries/regions, public holidays + observances; good for build-time dataset)
+    - Nager.Date (`https://date.nager.at/api/v3/PublicHolidays/{year}/{countryCode}`, free, no key, ~100+ countries) for public holidays
+    - Calendarific (keyed API, 230+ countries + observances) if we want a hosted source
+    - Wikipedia lists (`List of multinational festivals and observances`, `List of minor secular observances`, `UN observance days`) and fun-day sources (daysoftheyear.com / nationaldaycalendar.com) for quirky micro-holidays and internet days
+    - Lunar/movable feasts (Eid, Diwali, Lunar New Year, Easter, Thanksgiving, etc.) need computed dates or a small generated table per year.
+  - Implementation sketch: `src/data/seasonal-themes.ts` registry of date rules + theme key + tiny visual touch (e.g., star sparkle overlay on logo/masthead, snow dots, confetti burst, colored accent, birthday banner for Sadman’s birthday, pride/awareness palettes, Konami listener → hidden mini page). Prefer 5–10 high-delight touches first, then expand calendar (e.g., monthly/fun days), with a `/seasonal` or settings toggle.
 - [ ] **Tiny finishing touches** (S each)
   - [ ] OpenSearch XML for browser site-search
   - [ ] `/.well-known/security.txt`

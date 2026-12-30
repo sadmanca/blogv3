@@ -29,11 +29,13 @@ import { generateZbsearchIndex } from './scripts/zbsearch-index.mjs'
 const isDevCommand = process.argv.slice(2).includes('dev')
 
 // IndexNow key (public; also served from public/<key>.txt). Workers Builds
-// injects WORKERS_CI=1; local builds only submit when INDEXNOW_ENABLED=true.
+// injects WORKERS_CI=1 and CI=true; local builds only submit when
+// INDEXNOW_ENABLED=true. INDEXNOW_ENABLED=false disables it anywhere.
 const INDEXNOW_KEY = 'd72f5e4d6efbc450ac22f0b9ed40293b'
+const isCiBuild = process.env.WORKERS_CI === '1' || process.env.CI === 'true'
 const indexnowEnabled =
   process.env.INDEXNOW_ENABLED === 'true' ||
-  (process.env.WORKERS_CI === '1' && process.env.INDEXNOW_ENABLED !== 'false')
+  (isCiBuild && process.env.INDEXNOW_ENABLED !== 'false')
 
 function lqipIntegration() {
   return {

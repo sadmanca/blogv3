@@ -1,6 +1,22 @@
 import { cn } from "@/lib/utils";
 import { Marquee } from "./marquee";
 
+function hashString(value: string) {
+  let hash = 0;
+  for (let i = 0; i < value.length; i++) {
+    hash = (hash * 31 + value.charCodeAt(i)) | 0;
+  }
+  return Math.abs(hash);
+}
+
+function seededRandom(seed: number) {
+  let state = seed || 1;
+  return () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
 const ReviewCard = ({
   name,
   body,
@@ -8,8 +24,8 @@ const ReviewCard = ({
   name: string;
   body: string;
 }) => {
-  // Generate a random color
-  const randomColor = `hsl(${Math.floor(Math.random() * 360)}, 70%, 80%)`;
+  // Deterministic colour so SSR and hydration match (and builds stay stable).
+  const avatarColor = `hsl(${hashString(name) % 360}, 70%, 80%)`;
 
   return (
     <figure
@@ -21,7 +37,7 @@ const ReviewCard = ({
         {/* Profile Circle */}
         <div
           className="rounded-full w-10 h-10 flex items-center justify-center"
-          style={{ backgroundColor: randomColor }}
+          style={{ backgroundColor: avatarColor }}
         >
           <span className="text-black font-bold text-lg">
             {name.charAt(0)}
@@ -38,10 +54,11 @@ const ReviewCard = ({
   );
 };
 
-// Function to shuffle an array in place using Fisher-Yates algorithm
-function shuffleArray<T>(array: T[]): T[] {
+// Shuffle deterministically (Fisher-Yates) so server render, hydration, and
+// the astro-indexnow page hash stay stable between builds.
+function shuffleArray<T>(array: T[], random: () => number): T[] {
   for (let i = array.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(random() * (i + 1));
     [array[i], array[j]] = [array[j], array[i]];
   }
   return array;
@@ -54,8 +71,9 @@ export default function MarqueeWrapper({
   reviews: { name: string; body: string }[];
   transform?: string; // Added transform prop
 }) {
-  // Shuffle the reviews array
-  const shuffledReviews = shuffleArray([...reviews]);
+  // Shuffle the reviews array with a deterministic seed.
+  const shuffleSeed = hashString(reviews.map((review) => `${review.name}:${review.body}`).join('|'));
+  const shuffledReviews = shuffleArray([...reviews], seededRandom(shuffleSeed));
 
   const firstRow = shuffledReviews.slice(0, shuffledReviews.length / 4);
   const secondRow = shuffledReviews.slice(shuffledReviews.length / 4, 2 * shuffledReviews.length / 4);
