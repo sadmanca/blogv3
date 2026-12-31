@@ -14,10 +14,10 @@ export type SeasonalTheme = {
 }
 
 /**
- * Optional personal birthday (MM-DD) for a tiny birthday banner. Left blank
- * until provided; the site-iversary (Aug 17, first post) always runs.
+ * Personal birthday (MM-DD) for a tiny birthday banner. The site-iversary
+ * (Aug 17, first post) always runs as well.
  */
-export const PERSONAL_BIRTHDAY_MONTH_DAY = ''
+export const PERSONAL_BIRTHDAY_MONTH_DAY = '01-29'
 
 const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 
