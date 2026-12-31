@@ -115,6 +115,12 @@ function cleanBuildOutputIntegration() {
         rootUrl = config.root
         if (command !== 'build') return
         rmSync(new URL('./.cloudflare/output', config.root), { recursive: true, force: true })
+        // Workers Builds' build cache can also restore a stale copy of public/,
+        // which would re-add files deleted from git (e.g. a retired IndexNow key
+        // file). Remove retired public files explicitly before Astro copies public/.
+        for (const stale of ['public/d72f5e4d6efbc450ac22f0b9ed40293b.txt']) {
+          rmSync(new URL(`./${stale}`, config.root), { force: true })
+        }
       },
       // Belt-and-braces: after every build, write _headers straight into the output
       // assets directory from scripts/build-headers.mjs. Workers Builds' build cache can
@@ -135,6 +141,11 @@ function cleanBuildOutputIntegration() {
           const targetPath = fileURLToPath(target)
           mkdirSync(fileURLToPath(new URL('.', target)), { recursive: true })
           writeFileSync(targetPath, content)
+        }
+        for (const stale of ['d72f5e4d6efbc450ac22f0b9ed40293b.txt']) {
+          rmSync(new URL(`./.cloudflare/output/v1/workers/default/assets/${stale}`, rootUrl), {
+            force: true,
+          })
         }
         logger.info(
           `Synced _headers to build output (${Buffer.byteLength(content)} bytes, api rules: ${content.includes('/api/posts.json')})`,
