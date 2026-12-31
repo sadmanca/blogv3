@@ -49,7 +49,7 @@ const headingId = variant === 'home' ? 'stories-heading' : 'stories-page-rings-h
                 class="st-ring"
                 data-story-open={story.id}
                 data-astro-prefetch="false"
-                aria-label={`Open story: ${story.title}`}
+                aria-label={`Open story: ${story.shortTitle} — ${story.title} (${story.tag})`}
                 title={story.title}
                 style={`--st-tile-bg: ${story.colors.bgLight}; --st-tile-bg-dark: ${story.colors.bgDark}; --st-tile-icon: ${story.colors.iconLight}; --st-tile-icon-dark: ${story.colors.iconDark};`}
               >

@@ -119,6 +119,51 @@ for (const book of readBooks) {
 const topAuthors = [...authorCounts.entries()]
   .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   .slice(0, 6)
+const pagesByYearMap = new Map<number, number>()
+for (const book of readBooks) {
+  if (!book.data.readDate) continue
+  const year = new Date(book.data.readDate).getUTCFullYear()
+  if (Number.isNaN(year)) continue
+  pagesByYearMap.set(year, (pagesByYearMap.get(year) ?? 0) + (book.data.pages ?? 0))
+}
+const pagesByYear = [...pagesByYearMap.entries()].sort((a, b) => a[0] - b[0])
+const maxPagesYear = Math.max(1, ...pagesByYear.map(([, pages]) => pages))
+const bookRatingCounts = Array.from({ length: 5 }, (_, index) => {
+  const value = index + 1
+  return {
+    value,
+    count: readBooks.filter((book) => Math.round(Number(book.data.rating)) === value).length,
+  }
+})
+const maxBookRatingCount = Math.max(1, ...bookRatingCounts.map((row) => row.count))
+
+// Writing streak stats (consecutive months with at least one post).
+const monthTotals = new Map<string, number>()
+for (const entry of writing) {
+  const key = `${entry.year}-${String(entry.month + 1).padStart(2, '0')}`
+  monthTotals.set(key, (monthTotals.get(key) ?? 0) + entry.words)
+}
+const activeMonths = [...monthTotals.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+const bestMonth = [...activeMonths].sort((a, b) => b[1] - a[1])[0] ?? null
+let longestMonthlyStreak = 0
+let currentMonthlyStreak = 0
+let previousMonthIndex: number | null = null
+for (const [key] of activeMonths) {
+  const [yearPart, monthPart] = key.split('-').map(Number)
+  const index = yearPart * 12 + (monthPart - 1)
+  if (previousMonthIndex !== null && index === previousMonthIndex + 1) currentMonthlyStreak += 1
+  else currentMonthlyStreak = 1
+  previousMonthIndex = index
+  if (currentMonthlyStreak > longestMonthlyStreak) longestMonthlyStreak = currentMonthlyStreak
+}
+const formatMonthKey = (key: string) => {
+  const [yearPart, monthPart] = key.split('-').map(Number)
+  return new Date(Date.UTC(yearPart, monthPart - 1, 1)).toLocaleDateString('en-US', {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  })
+}
 
 // Watching stats.
 const ratedMovies = movies.filter((m) => m.data.rating > 0)
@@ -137,6 +182,30 @@ const topShows = [...shows]
   .filter((s) => s.data.rating > 0)
   .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
   .slice(0, 5)
+const screenByYearMap = new Map<number, { movies: number; shows: number }>()
+for (const movie of movies) {
+  const year = new Date(movie.data.last_watched_at).getUTCFullYear()
+  if (Number.isNaN(year) || year < 2015) continue
+  const row = screenByYearMap.get(year) ?? { movies: 0, shows: 0 }
+  row.movies += 1
+  screenByYearMap.set(year, row)
+}
+for (const show of shows) {
+  const year = new Date(show.data.last_watched_at).getUTCFullYear()
+  if (Number.isNaN(year) || year < 2015) continue
+  const row = screenByYearMap.get(year) ?? { movies: 0, shows: 0 }
+  row.shows += 1
+  screenByYearMap.set(year, row)
+}
+const screenByYear = [...screenByYearMap.entries()].sort((a, b) => a[0] - b[0])
+const maxScreenYear = Math.max(1, ...screenByYear.map(([, row]) => row.movies + row.shows))
+const screenRatingCounts = Array.from({ length: 10 }, (_, index) => {
+  const value = index + 1
+  const movieCount = movies.filter((movie) => Math.round(Number(movie.data.rating)) === value).length
+  const showCount = shows.filter((show) => Math.round(Number(show.data.rating)) === value).length
+  return { value, movieCount, showCount, total: movieCount + showCount }
+})
+const maxScreenRatingCount = Math.max(1, ...screenRatingCounts.map((row) => row.total))
 
 // Tags.
 const topTags = [...tagMap.entries()]
@@ -270,6 +339,18 @@ const screenStat = { movies: movies.length, shows: shows.length, avg: screenAvg,
         class="inline-flex items-center gap-1.5 rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6]"
       >
         <Icon name="lucide:film" class="size-4" /> Watching
+      </Link>
+      <Link
+        href="/library/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6]"
+      >
+        <Icon name="lucide:library" class="size-4" /> Library
+      </Link>
+      <Link
+        href="/year/2026/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6]"
+      >
+        <Icon name="lucide:calendar-days" class="size-4" /> 2026 in review
       </Link>
       <Link
         href="/api/"
@@ -477,6 +558,24 @@ const screenStat = { movies: movies.length, shows: shows.length, avg: screenAvg,
         </div>
       </div>
     </div>
+
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Most active month</div>
+        <div class="mt-1 text-lg font-black">{bestMonth ? formatMonthKey(bestMonth[0]) : '—'}</div>
+        <div class="text-xs text-muted-foreground">{bestMonth ? `${formatNumber(bestMonth[1])} words` : 'no posts yet'}</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Active months</div>
+        <div class="mt-1 text-lg font-black">{activeMonths.length}</div>
+        <div class="text-xs text-muted-foreground">months with at least one post</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Longest monthly streak</div>
+        <div class="mt-1 text-lg font-black">{longestMonthlyStreak} {longestMonthlyStreak === 1 ? 'month' : 'months'}</div>
+        <div class="text-xs text-muted-foreground">consecutive months posting</div>
+      </div>
+    </div>
   </section>
 
   <div class="mb-12 grid gap-6 lg:grid-cols-2">
@@ -518,6 +617,40 @@ const screenStat = { movies: movies.length, shows: shows.length, avg: screenAvg,
           ))
         }
       </div>
+      <div class="mb-4 space-y-1.5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pages per year</div>
+        {
+          pagesByYear.map(([year, pages]) => (
+            <div class="flex items-center gap-2 text-xs">
+              <span class="w-10 font-mono text-muted-foreground">{year}</span>
+              <div class="h-3 flex-1 rounded-sm bg-gray-200/70 dark:bg-gray-800/80">
+                <div
+                  class="h-full rounded-sm bg-[#723c0c] dark:bg-[#fcf9e6]"
+                  style={`width: ${(pages / maxPagesYear) * 100}%`}
+                />
+              </div>
+              <span class="w-12 text-right font-mono text-muted-foreground">{formatNumber(pages)}</span>
+            </div>
+          ))
+        }
+      </div>
+      <div class="mb-4 space-y-1.5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Book ratings</div>
+        {
+          [...bookRatingCounts].reverse().map((row) => (
+            <div class="flex items-center gap-2 text-xs">
+              <span class="w-10 font-mono text-muted-foreground">{row.value}★</span>
+              <div class="h-3 flex-1 rounded-sm bg-gray-200/70 dark:bg-gray-800/80">
+                <div
+                  class="h-full rounded-sm bg-[#723c0c] dark:bg-[#fcf9e6]"
+                  style={`width: ${(row.count / maxBookRatingCount) * 100}%`}
+                />
+              </div>
+              <span class="w-6 text-right font-mono text-muted-foreground">{row.count}</span>
+            </div>
+          ))
+        }
+      </div>
       <div>
         <div class="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Most-read authors</div>
         <div class="flex flex-wrap gap-2">
@@ -552,6 +685,56 @@ const screenStat = { movies: movies.length, shows: shows.length, avg: screenAvg,
           <div class="text-2xl font-black">{screenStat.avg ? screenStat.avg.toFixed(1) : '—'}</div>
           <div class="text-xs text-muted-foreground">avg rating</div>
         </div>
+      </div>
+      <div class="mb-4 space-y-1.5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Titles watched per year</div>
+        <div class="flex items-center gap-2 text-[10px] text-muted-foreground">
+          <span class="inline-block h-2 w-2 rounded-sm bg-[#723c0c] dark:bg-[#fcf9e6]"></span> Movies
+          <span class="ml-2 inline-block h-2 w-2 rounded-sm bg-[#c58a4d] dark:bg-[#8a6a48]"></span> Shows
+        </div>
+        {
+          screenByYear.map(([year, row]) => (
+            <div class="flex items-center gap-2 text-xs">
+              <span class="w-10 font-mono text-muted-foreground">{year}</span>
+              <div class="flex h-3 flex-1 overflow-hidden rounded-sm bg-gray-200/70 dark:bg-gray-800/80">
+                <div
+                  class="h-full bg-[#723c0c] dark:bg-[#fcf9e6]"
+                  style={`width: ${(row.movies / maxScreenYear) * 100}%`}
+                  title={`${row.movies} movies in ${year}`}
+                />
+                <div
+                  class="h-full bg-[#c58a4d] dark:bg-[#8a6a48]"
+                  style={`width: ${(row.shows / maxScreenYear) * 100}%`}
+                  title={`${row.shows} shows in ${year}`}
+                />
+              </div>
+              <span class="w-8 text-right font-mono text-muted-foreground">{row.movies + row.shows}</span>
+            </div>
+          ))
+        }
+      </div>
+      <div class="mb-4 space-y-1.5">
+        <div class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Screen ratings</div>
+        {
+          [...screenRatingCounts].reverse().map((row) => (
+            <div class="flex items-center gap-2 text-xs">
+              <span class="w-10 font-mono text-muted-foreground">{row.value}/10</span>
+              <div class="flex h-3 flex-1 overflow-hidden rounded-sm bg-gray-200/70 dark:bg-gray-800/80">
+                <div
+                  class="h-full bg-[#723c0c] dark:bg-[#fcf9e6]"
+                  style={`width: ${(row.movieCount / maxScreenRatingCount) * 100}%`}
+                  title={`${row.movieCount} movies`}
+                />
+                <div
+                  class="h-full bg-[#c58a4d] dark:bg-[#8a6a48]"
+                  style={`width: ${(row.showCount / maxScreenRatingCount) * 100}%`}
+                  title={`${row.showCount} shows`}
+                />
+              </div>
+              <span class="w-8 text-right font-mono text-muted-foreground">{row.total}</span>
+            </div>
+          ))
+        }
       </div>
       <div class="grid gap-4 sm:grid-cols-2">
         <div>

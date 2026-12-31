@@ -12,7 +12,7 @@ const endpoints = [
     shape: `{
   "site": "https://sadman.ca",
   "generatedAt": "2026-12-30T00:00:00.000Z",
-  "count": 26,
+  "count": 28,
   "posts": [
     {
       "id": "what-i-read-in-2025",
@@ -75,6 +75,69 @@ const endpoints = [
   "shows": []
 }`,
   },
+  {
+    path: '/api/photos.json',
+    title: 'Photos',
+    description: 'The /photos/ gallery with intrinsic dimensions, captions, albums, credits, dates, and post links.',
+    shape: `{
+  "site": "https://sadman.ca",
+  "generatedAt": "2026-12-30T00:00:00.000Z",
+  "count": 7,
+  "albums": [{ "id": "capstone", "label": "UofT Capstone" }],
+  "photos": [
+    {
+      "id": "capstone-fair-2024",
+      "src": "https://sadman.ca/stories/ece496/fair-1.webp",
+      "width": 1200,
+      "height": 800,
+      "alt": "…",
+      "caption": "Talking capstone projects at the ECE Capstone Design Fair.",
+      "album": "capstone",
+      "location": "Myhal Centre, UofT",
+      "date": "April 2024",
+      "takenAt": "2024-04",
+      "credit": "Photo: Matthew Tierney / UofT ECE",
+      "href": "https://sadman.ca/blog/ece496-timeline/",
+      "linkLabel": "Read the ECE496 timeline"
+    }
+  ]
+}`,
+  },
+  {
+    path: '/api/stories.json',
+    title: 'Stories',
+    description: 'All story highlights with their slides, captions, images/posters, fit modes, and related posts.',
+    shape: `{
+  "site": "https://sadman.ca",
+  "generatedAt": "2026-12-30T00:00:00.000Z",
+  "count": 9,
+  "stories": [
+    {
+      "id": "books-2025",
+      "title": "What I read in 2025",
+      "shortTitle": "2025 in books",
+      "tag": "Books",
+      "settings": "2025 reading list",
+      "description": "…",
+      "postId": "what-i-read-in-2025",
+      "postUrl": "https://sadman.ca/blog/what-i-read-in-2025/",
+      "url": "https://sadman.ca/stories/?s=books-2025",
+      "slides": [
+        {
+          "id": "books-2025-slide-1",
+          "type": "image",
+          "src": "https://sadman.ca/hardcover-covers-large/510424.webp",
+          "poster": null,
+          "alt": "Spook Street by Mick Herron book cover",
+          "caption": "…",
+          "fit": "cover",
+          "durationMs": null
+        }
+      ]
+    }
+  ]
+}`,
+  },
 ]
 ---
 
@@ -82,14 +145,14 @@ const endpoints = [
   <PageHead
     slot="head"
     title="Public API"
-    description="Read-only JSON endpoints for posts, reading, and watching data on sadman.ca."
+    description="Read-only JSON endpoints for posts, reading, watching, photos, and stories on sadman.ca."
   />
   <Breadcrumbs items={[{ label: 'API', icon: 'lucide:braces' }]} />
 
   <header class="space-y-3">
     <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Public JSON API</h1>
     <p class="max-w-2xl text-muted-foreground">
-      Read-only, static JSON endpoints for my blog posts, reading list, and watching history.
+      Read-only, static JSON endpoints for my blog posts, reading list, watching history, photos, and stories.
       No API key, no rate limit headaches. Responses are <code>GET</code>-only, support CORS
       (<code>Access-Control-Allow-Origin: *</code>), are cached for an hour, and get an
       <code>ETag</code> from Cloudflare's static asset layer so conditional
@@ -124,14 +187,20 @@ const endpoints = [
     <h2 class="text-2xl font-bold">Quick start</h2>
     <pre class="overflow-x-auto rounded-xl border border-border/70 bg-muted/40 p-4 text-sm"><code>curl https://sadman.ca/api/posts.json
 curl https://sadman.ca/api/reading.json
-curl https://sadman.ca/api/watching.json</code></pre>
+curl https://sadman.ca/api/watching.json
+curl https://sadman.ca/api/photos.json
+curl https://sadman.ca/api/stories.json</code></pre>
     <p class="text-sm text-muted-foreground">
       The responses are generated at build time from the same data that powers the site
-      (Hardcover for reading, Trakt for watching). They're free to use for personal projects
-      with a link back to <a href="/" class="underline underline-offset-2">sadman.ca</a>.
-      For richer machine-readable feeds, see <a href="/feed.json" class="underline underline-offset-2">JSON Feed</a>,
+      (Hardcover for reading, Trakt for watching, curated data for photos and stories). They're free
+      to use for personal projects with a link back to <a href="/" class="underline underline-offset-2">sadman.ca</a>.
+      There's also a live <a href="/api/guestbook" class="underline underline-offset-2">guestbook API</a>
+      (<code>GET /api/guestbook</code> for entries + stats, <code>POST</code> to sign; country is coarse
+      and no IPs are stored). For richer machine-readable feeds, see
+      <a href="/feed.json" class="underline underline-offset-2">JSON Feed</a>,
       <a href="/rss.xml" class="underline underline-offset-2">RSS</a>,
-      <a href="/guestbook/feed.json" class="underline underline-offset-2">guestbook JSON Feed</a>, and
+      <a href="/guestbook/feed.json" class="underline underline-offset-2">guestbook JSON Feed</a>,
+      <a href="/llms.txt" class="underline underline-offset-2">llms.txt</a>, and
       <a href="/link-previews.json" class="underline underline-offset-2">link previews</a>.
     </p>
   </section>

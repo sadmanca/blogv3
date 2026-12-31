@@ -1,0 +1,255 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { PHOTOS } from '@/data/photos'
+import { getRecentPosts } from '@/lib/data-utils'
+
+const [books, movies, shows] = await Promise.all([
+  getCollection('hardcover_read_books'),
+  getCollection('trakt_watched_movies'),
+  getCollection('trakt_watched_shows'),
+])
+const recentPosts = await getRecentPosts(3)
+
+const latestRead = [...books]
+  .filter((book) => book.data.readDate && book.data.cover)
+  .sort((a, b) => (b.data.readDate ?? '').localeCompare(a.data.readDate ?? ''))[0]
+
+type RecentItem = {
+  key: string
+  type: 'movie' | 'show'
+  title: string
+  year: number
+  rating: number
+  lastWatchedAt: string
+  poster: string | null
+  imdb: string
+}
+const recentMedia: RecentItem[] = [
+  ...movies.map((movie) => ({
+    key: `movie:${movie.data.id}`,
+    type: 'movie' as const,
+    title: movie.data.title,
+    year: Number(movie.data.year) || 0,
+    rating: Number(movie.data.rating) || 0,
+    lastWatchedAt: movie.data.last_watched_at,
+    poster: movie.data.poster,
+    imdb: movie.data.imdb,
+  })),
+  ...shows.map((show) => ({
+    key: `show:${show.data.id}`,
+    type: 'show' as const,
+    title: show.data.title,
+    year: Number(show.data.year) || 0,
+    rating: Number(show.data.rating) || 0,
+    lastWatchedAt: show.data.last_watched_at,
+    poster: show.data.poster,
+    imdb: show.data.imdb,
+  })),
+]
+  .sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt))
+  .slice(0, 4)
+
+const recentPhotos = PHOTOS.slice(0, 3)
+const updatedLabel = new Date().toLocaleDateString('en-US', {
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  timeZone: 'UTC',
+})
+const formatDate = (value: string) =>
+  new Date(value).toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Now"
+    description="What Sadman is up to right now — reading, watching, writing, and taking photos."
+  />
+  <Breadcrumbs items={[{ label: 'Now', icon: 'lucide:radio' }]} />
+
+  <header class="mt-2 mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#723c0c]/80 dark:text-[#f3c98b]">
+        <span class="mr-1.5 inline-block size-2 animate-pulse rounded-full bg-emerald-500 align-middle" aria-hidden="true"></span>
+        Now
+      </p>
+      <h1 class="mt-1 text-5xl font-black tracking-tight sm:text-6xl">What I'm up to</h1>
+      <p class="mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
+        A snapshot of what's on my desk, screen, and camera roll right now — refreshed with every build.
+      </p>
+    </div>
+    <span class="rounded-full border border-border/70 px-3.5 py-1.5 text-xs font-medium text-muted-foreground">
+      Updated {updatedLabel}
+    </span>
+  </header>
+
+  <div class="grid gap-4 md:grid-cols-2">
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-5 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <h2 class="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+        <Icon name="lucide:briefcase" class="size-4" /> Work &amp; life
+      </h2>
+      <p class="text-sm leading-relaxed text-muted-foreground">
+        Software engineer at <strong class="text-foreground">CPP Investments</strong>, living in
+        <strong class="text-foreground">Toronto</strong>. Outside of work I'm usually reading sci-fi,
+        watching movies, going to the gym, or building small things on
+        <Link href="/" class="font-medium text-[#723c0c] underline-offset-2 hover:underline dark:text-[#e39a59]">sadman.ca</Link>.
+      </p>
+      <div class="mt-4 flex flex-wrap gap-2 text-sm">
+        <Link href="/about/" class="rounded-full border border-border/70 px-3 py-1 hover:border-foreground/40">About</Link>
+        <Link href="/uses/" class="rounded-full border border-border/70 px-3 py-1 hover:border-foreground/40">Uses</Link>
+        <Link href="/guestbook/" class="rounded-full border border-border/70 px-3 py-1 hover:border-foreground/40">Guestbook</Link>
+      </div>
+    </section>
+
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-5 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="mb-3 flex items-baseline justify-between gap-2">
+        <h2 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:book-open-text" class="size-4" /> Reading
+        </h2>
+        <Link href="/reading/" class="text-xs font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">Reading page →</Link>
+      </div>
+      {
+        latestRead && (
+          <a
+            href={latestRead.data.hardcoverUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="group flex items-center gap-4"
+          >
+            {latestRead.data.cover && (
+              <img
+                src={latestRead.data.cover}
+                alt={latestRead.data.title}
+                width={101}
+                height={150}
+                loading="lazy"
+                decoding="async"
+                class="h-24 w-16 rounded-md object-cover shadow-sm transition-transform duration-200 group-hover:-translate-y-0.5"
+              />
+            )}
+            <div class="min-w-0">
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Last finished</p>
+              <p class="mt-0.5 font-bold leading-tight group-hover:underline">{latestRead.data.title}</p>
+              <p class="text-sm text-muted-foreground">{latestRead.data.author}</p>
+              <p class="mt-1 text-xs text-muted-foreground">
+                {latestRead.data.readDate ? formatDate(latestRead.data.readDate) : ''}
+                {latestRead.data.rating ? ` · ${latestRead.data.rating}/5 ★` : ''}
+              </p>
+            </div>
+          </a>
+        )
+      }
+      <p class="mt-4 text-sm text-muted-foreground">
+        See the full shelf on the <Link href="/library/" class="font-medium text-[#723c0c] underline-offset-2 hover:underline dark:text-[#e39a59]">library page</Link>
+        or the <Link href="/blog/what-i-read-in-2026/" class="font-medium text-[#723c0c] underline-offset-2 hover:underline dark:text-[#e39a59]">2026 reading wrap-up</Link>.
+      </p>
+    </section>
+
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-5 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="mb-3 flex items-baseline justify-between gap-2">
+        <h2 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:clapperboard" class="size-4" /> Watching
+        </h2>
+        <Link href="/watching/" class="text-xs font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">Watching page →</Link>
+      </div>
+      <ul class="space-y-2.5">
+        {
+          recentMedia.map((item) => (
+            <li>
+              <a
+                href={`https://www.imdb.com/title/${item.imdb}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="group flex items-center gap-3"
+              >
+                {item.poster ? (
+                  <img
+                    src={item.poster}
+                    alt={item.title}
+                    loading="lazy"
+                    decoding="async"
+                    class="h-14 w-10 shrink-0 rounded object-cover"
+                  />
+                ) : (
+                  <span class="flex h-14 w-10 shrink-0 items-center justify-center rounded bg-muted">
+                    <Icon name="lucide:image" class="size-4 text-muted-foreground" />
+                  </span>
+                )}
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate text-sm font-semibold group-hover:underline">{item.title}</span>
+                  <span class="block text-xs text-muted-foreground">
+                    {item.type === 'movie' ? 'Movie' : 'TV show'} · {item.year}
+                    {item.rating ? ` · ${item.rating}/10` : ''} · {formatDate(item.lastWatchedAt)}
+                  </span>
+                </span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </section>
+
+    <section class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-5 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="mb-3 flex items-baseline justify-between gap-2">
+        <h2 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:camera" class="size-4" /> Photos
+        </h2>
+        <Link href="/photos/" class="text-xs font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">All photos →</Link>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        {
+          recentPhotos.map((photo) => (
+            <Link href={`/photos/?p=${photo.id}`} class="group block overflow-hidden rounded-lg border border-border/60">
+              <img
+                src={photo.src}
+                alt={photo.alt}
+                loading="lazy"
+                decoding="async"
+                class="aspect-square w-full object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            </Link>
+          ))
+        }
+      </div>
+      <p class="mt-4 text-sm text-muted-foreground">
+        More snapshots and the full-screen gallery live on the <Link href="/photos/" class="font-medium text-[#723c0c] underline-offset-2 hover:underline dark:text-[#e39a59]">photos page</Link>.
+      </p>
+    </section>
+  </div>
+
+  <section class="mt-8">
+    <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+      <h2 class="text-2xl font-bold">Latest writing</h2>
+      <Link href="/blog/" class="text-sm font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">All posts →</Link>
+    </div>
+    <ul class="grid gap-3 md:grid-cols-3">
+      {
+        recentPosts.map((post) => (
+          <li>
+            <Link
+              href={`/blog/${post.id}/`}
+              class="group flex h-full flex-col rounded-xl border border-border/70 p-4 transition-colors hover:border-foreground/30"
+            >
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {formatDate(post.data.date.toISOString())}
+              </span>
+              <span class="mt-1 font-bold leading-snug group-hover:underline">{post.data.title}</span>
+              <span class="mt-1 line-clamp-2 text-sm text-muted-foreground">{post.data.description}</span>
+            </Link>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</Layout>

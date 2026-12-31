@@ -6,6 +6,8 @@ export interface PhotoItem {
   alt: string
   caption: string
   location?: string
+  /** Coarse album key used by the /photos/ album filter chips. */
+  album?: string
   /** Human-readable date label shown in the viewer + timeline. */
   date?: string
   /** Approximate ISO date (YYYY, YYYY-MM, or YYYY-MM-DD) used to sort/group the timeline. */

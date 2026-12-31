@@ -1,6 +1,8 @@
 type BookData = { title: string; cover: string }
 type GuessPost = { title: string; tag: string; year: number }
 type Sentence = { text: string; source: string }
+type MemoryPair = { id: string; name: string; flag: string }
+type TriviaQuestion = { question: string; options: string[]; answer: number; note: string }
 type Cleanup = () => void
 
 function readJson<T>(id: string, fallback: T): T {
@@ -647,6 +649,322 @@ export function initArcade(root: HTMLElement): Cleanup {
       { signal },
     )
     setSentence()
+  }
+
+  // ── Game 4: Passport Match ──
+  const memoryGrid = root.querySelector<HTMLElement>('[data-memory-grid]')
+  const memoryPairs = readJson<MemoryPair[]>('arcade-memory-data', [])
+  if (memoryGrid && memoryPairs.length > 0) {
+    const movesEl = root.querySelector<HTMLElement>('[data-memory-moves]')
+    const bestEl = root.querySelector<HTMLElement>('[data-memory-best]')
+    const statusEl = root.querySelector<HTMLElement>('[data-memory-status]')
+    const restartBtn = root.querySelector<HTMLButtonElement>('[data-memory-restart]')
+    const copyBtn = root.querySelector<HTMLButtonElement>('[data-memory-copy]')
+    const KEY = 'sadman:arcade:memory:v1'
+
+    type MemoryCard = MemoryPair & { key: string }
+    let best = storageGet(KEY, 0)
+    let cards: MemoryCard[] = []
+    let flipped: number[] = []
+    let matched = new Set<number>()
+    let moves = 0
+    let lock = false
+    let won = false
+    let flipTimer: number | null = null
+
+    const renderBest = () => {
+      if (bestEl) bestEl.textContent = best > 0 ? String(best) : '—'
+    }
+    const setMoves = () => {
+      if (movesEl) movesEl.textContent = String(moves)
+    }
+    const setStatus = (text: string) => {
+      if (statusEl) statusEl.textContent = text
+    }
+
+    const buildDeck = () => {
+      const deck: MemoryCard[] = []
+      memoryPairs.forEach((pair) => {
+        deck.push({ ...pair, key: `${pair.id}-a` })
+        deck.push({ ...pair, key: `${pair.id}-b` })
+      })
+      for (let i = deck.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[deck[i], deck[j]] = [deck[j], deck[i]]
+      }
+      return deck
+    }
+
+    const syncCard = (index: number) => {
+      const btn = memoryGrid.querySelector<HTMLButtonElement>(`[data-memory-card="${index}"]`)
+      if (!btn) return
+      const card = cards[index]
+      const isFaceUp = flipped.includes(index) || matched.has(index)
+      btn.classList.toggle('is-flipped', isFaceUp)
+      btn.classList.toggle('is-matched', matched.has(index))
+      btn.setAttribute('aria-label', isFaceUp ? `${card.name} stamp` : 'Hidden stamp card')
+      btn.disabled = matched.has(index)
+    }
+
+    const finishMemory = () => {
+      won = true
+      const newBest = best === 0 || moves < best
+      if (newBest) {
+        best = moves
+        storageSet(KEY, best)
+        renderBest()
+      }
+      setStatus(
+        `All matched in ${moves} move${moves === 1 ? '' : 's'}${newBest ? ' — new best!' : ''}.`,
+      )
+    }
+
+    const flipCard = (index: number) => {
+      if (lock || won || matched.has(index) || flipped.includes(index)) return
+      if (!cards[index]) return
+      flipped.push(index)
+      syncCard(index)
+      if (flipped.length < 2) {
+        setStatus('Pick another stamp.')
+        return
+      }
+      moves += 1
+      setMoves()
+      const [first, second] = flipped
+      if (cards[first].id === cards[second].id) {
+        matched.add(first)
+        matched.add(second)
+        const pairName = cards[first].name
+        flipped = []
+        syncCard(first)
+        syncCard(second)
+        if (matched.size === cards.length) {
+          finishMemory()
+        } else {
+          const remaining = cards.length / 2 - matched.size / 2
+          setStatus(`Matched ${pairName}! ${remaining} pair${remaining === 1 ? '' : 's'} left.`)
+        }
+      } else {
+        lock = true
+        setStatus('No match — keep looking.')
+        flipTimer = window.setTimeout(() => {
+          flipTimer = null
+          const [a, b] = flipped
+          flipped = []
+          syncCard(a)
+          syncCard(b)
+          lock = false
+        }, 760)
+      }
+    }
+
+    const newDeck = () => {
+      if (flipTimer !== null) {
+        window.clearTimeout(flipTimer)
+        flipTimer = null
+      }
+      cards = buildDeck()
+      flipped = []
+      matched = new Set()
+      moves = 0
+      lock = false
+      won = false
+      setMoves()
+      renderBest()
+      setStatus('Flip a card to begin.')
+      memoryGrid.replaceChildren()
+      cards.forEach((card, index) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'arcade-memory-card'
+        btn.dataset.memoryCard = String(index)
+        btn.setAttribute('aria-label', 'Hidden stamp card')
+        const inner = document.createElement('span')
+        inner.className = 'arcade-memory-inner'
+        const front = document.createElement('span')
+        front.className = 'arcade-memory-face arcade-memory-front'
+        front.setAttribute('aria-hidden', 'true')
+        front.textContent = '?'
+        const back = document.createElement('span')
+        back.className = 'arcade-memory-face arcade-memory-back'
+        back.setAttribute('aria-hidden', 'true')
+        const flag = document.createElement('span')
+        flag.className = 'arcade-memory-flag'
+        flag.textContent = card.flag
+        const name = document.createElement('span')
+        name.className = 'arcade-memory-name'
+        name.textContent = card.name
+        back.append(flag, name)
+        inner.append(front, back)
+        btn.append(inner)
+        btn.addEventListener('click', () => flipCard(index), { signal })
+        memoryGrid.append(btn)
+      })
+    }
+
+    restartBtn?.addEventListener('click', newDeck, { signal })
+    copyBtn?.addEventListener(
+      'click',
+      () => {
+        const text = won
+          ? `Passport Match: cleared ${memoryPairs.length} pairs in ${moves} moves (best ${best}) — https://sadman.ca/arcade/`
+          : `Passport Match: ${matched.size / 2} of ${memoryPairs.length} pairs matched in ${moves} moves`
+        void copyWithFeedback(copyBtn, text)
+      },
+      { signal },
+    )
+    cleanups.push(() => {
+      if (flipTimer !== null) window.clearTimeout(flipTimer)
+    })
+    newDeck()
+  }
+
+  // ── Game 5: Sadman Trivia ──
+  const triviaRoot = root.querySelector<HTMLElement>('[data-game="trivia"]')
+  const triviaPool = readJson<TriviaQuestion[]>('arcade-trivia-data', [])
+  if (triviaRoot && triviaPool.length > 0) {
+    const progressEl = triviaRoot.querySelector<HTMLElement>('[data-trivia-progress]')
+    const questionEl = triviaRoot.querySelector<HTMLElement>('[data-trivia-question]')
+    const optionsEl = triviaRoot.querySelector<HTMLElement>('[data-trivia-options]')
+    const statusEl = triviaRoot.querySelector<HTMLElement>('[data-trivia-status]')
+    const scoreEl = triviaRoot.querySelector<HTMLElement>('[data-trivia-score]')
+    const bestEl = triviaRoot.querySelector<HTMLElement>('[data-trivia-best]')
+    const nextBtn = triviaRoot.querySelector<HTMLButtonElement>('[data-trivia-next]')
+    const restartBtn = triviaRoot.querySelector<HTMLButtonElement>('[data-trivia-restart]')
+    const copyBtn = triviaRoot.querySelector<HTMLButtonElement>('[data-trivia-copy]')
+    const KEY = 'sadman:arcade:trivia:v1'
+    const ROUND = Math.min(5, triviaPool.length)
+    let best = storageGet(KEY, 0)
+    let round: TriviaQuestion[] = []
+    let qIndex = 0
+    let score = 0
+    let locked = false
+    let finished = false
+    let lastResult = ''
+    if (bestEl) bestEl.textContent = String(best)
+
+    const shuffled = () => {
+      const copy = [...triviaPool]
+      for (let i = copy.length - 1; i > 0; i -= 1) {
+        const j = Math.floor(Math.random() * (i + 1))
+        ;[copy[i], copy[j]] = [copy[j], copy[i]]
+      }
+      return copy
+    }
+    const updateScore = () => {
+      if (scoreEl) scoreEl.textContent = String(score)
+    }
+    const setStatus = (text: string) => {
+      if (statusEl) statusEl.textContent = text
+    }
+
+    const renderQuestion = () => {
+      const q = round[qIndex]
+      if (!q) return
+      locked = false
+      if (progressEl) progressEl.textContent = `Question ${qIndex + 1} of ${ROUND}`
+      if (questionEl) questionEl.textContent = q.question
+      if (nextBtn) nextBtn.hidden = true
+      if (!optionsEl) return
+      optionsEl.replaceChildren()
+      q.options.forEach((option, index) => {
+        const btn = document.createElement('button')
+        btn.type = 'button'
+        btn.className = 'arcade-trivia-option'
+        btn.dataset.triviaOption = String(index)
+        btn.textContent = option
+        btn.addEventListener('click', () => answerQuestion(index), { signal })
+        optionsEl.append(btn)
+      })
+      setStatus('Pick an answer.')
+    }
+
+    const finishRound = () => {
+      finished = true
+      lastResult = `Sadman Trivia: ${score} / ${ROUND}${best ? ` (best ${best})` : ''} — https://sadman.ca/arcade/`
+      const isBest = score > best
+      if (isBest) {
+        best = score
+        storageSet(KEY, best)
+        if (bestEl) bestEl.textContent = String(best)
+      }
+      if (progressEl) progressEl.textContent = 'Round complete'
+      if (questionEl) {
+        questionEl.textContent = `You scored ${score} / ${ROUND}${isBest ? ' — new best!' : ''}`
+      }
+      if (optionsEl) optionsEl.replaceChildren()
+      if (nextBtn) nextBtn.hidden = true
+      setStatus(
+        isBest
+          ? 'New personal best! Hit Restart for a fresh set of questions.'
+          : 'Hit Restart for a fresh set of questions.',
+      )
+    }
+
+    const answerQuestion = (choice: number) => {
+      if (locked || finished) return
+      locked = true
+      const q = round[qIndex]
+      const correct = choice === q.answer
+      if (correct) {
+        score += 1
+        updateScore()
+      }
+      if (optionsEl) {
+        optionsEl.querySelectorAll<HTMLButtonElement>('[data-trivia-option]').forEach((btn) => {
+          const index = Number(btn.dataset.triviaOption)
+          btn.disabled = true
+          if (index === q.answer) btn.classList.add('is-correct')
+          else if (index === choice) btn.classList.add('is-wrong')
+        })
+      }
+      setStatus(
+        correct
+          ? `Correct! ${q.note}`
+          : `Not quite — the answer is “${q.options[q.answer]}”. ${q.note}`,
+      )
+      if (nextBtn) {
+        nextBtn.hidden = false
+        nextBtn.textContent = qIndex + 1 >= ROUND ? 'See score' : 'Next question'
+      }
+    }
+
+    const startRound = () => {
+      round = shuffled().slice(0, ROUND)
+      qIndex = 0
+      score = 0
+      finished = false
+      locked = false
+      lastResult = ''
+      updateScore()
+      renderQuestion()
+    }
+
+    nextBtn?.addEventListener(
+      'click',
+      () => {
+        if (!locked || finished) return
+        if (qIndex + 1 >= ROUND) {
+          finishRound()
+          return
+        }
+        qIndex += 1
+        renderQuestion()
+      },
+      { signal },
+    )
+    restartBtn?.addEventListener('click', startRound, { signal })
+    copyBtn?.addEventListener(
+      'click',
+      () => {
+        const text = finished
+          ? lastResult
+          : `Sadman Trivia: currently ${score} / ${ROUND} — https://sadman.ca/arcade/`
+        void copyWithFeedback(copyBtn, text)
+      },
+      { signal },
+    )
+    startRound()
   }
 
   return () => {

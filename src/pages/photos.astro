@@ -2,7 +2,7 @@
 import Breadcrumbs from '@/components/breadcrumbs.astro'
 import PageHead from '@/components/page-head.astro'
 import Layout from '@/layouts/layout.astro'
-import { PHOTOS } from '@/data/photos'
+import { PHOTO_ALBUMS, PHOTOS } from '@/data/photos'
 import type { PhotoDefinition } from '@/lib/photo-types'
 import { Icon } from '@twodft/astro-icon/components'
 import '@/styles/photos.css'
@@ -11,6 +11,7 @@ const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003
 const PAGE_SIZE = 3
 const totalPages = Math.max(1, Math.ceil(PHOTOS.length / PAGE_SIZE))
 const indexById = new Map(PHOTOS.map((photo, index) => [photo.id, index]))
+const isFirstPage = (photo: PhotoDefinition) => (indexById.get(photo.id) ?? 0) < PAGE_SIZE
 
 type TimelineGroup = { key: string; label: string; items: PhotoDefinition[] }
 const groupMap = new Map<string, TimelineGroup>()
@@ -32,6 +33,18 @@ const timelineGroups = [...groupMap.values()].sort((a, b) => {
 for (const group of timelineGroups) {
   group.items.sort((a, b) => (b.takenAt ?? '').localeCompare(a.takenAt ?? ''))
 }
+
+const albumCounts = new Map<string, number>()
+for (const photo of PHOTOS) {
+  if (photo.album) albumCounts.set(photo.album, (albumCounts.get(photo.album) ?? 0) + 1)
+}
+const albumChips = [
+  { id: 'all', label: 'All', count: PHOTOS.length },
+  ...PHOTO_ALBUMS.filter((album) => albumCounts.has(album.id)).map((album) => ({
+    ...album,
+    count: albumCounts.get(album.id) ?? 0,
+  })),
+]
 ---
 
 <Layout class="max-w-5xl">
@@ -118,6 +131,28 @@ for (const group of timelineGroups) {
       <span class="ph-toolbar-note">{PHOTOS.length} photos</span>
     </div>
 
+    <div class="ph-albums" role="group" aria-label="Filter photos by album">
+      {
+        albumChips.map((album) => (
+          <button
+            type="button"
+            class="ph-album-chip"
+            data-photos-album={album.id}
+            aria-pressed={album.id === 'all' ? 'true' : 'false'}
+          >
+            {album.label}
+            <span class="ph-album-count">{album.count}</span>
+          </button>
+        ))
+      }
+    </div>
+
+    <noscript>
+      <style is:inline>
+        [data-photos-gallery] [hidden] { display: block !important; }
+      </style>
+    </noscript>
+
     <div class="ph-view ph-view-masonry">
       <div class="ph-masonry" data-photos-masonry>
         {
@@ -127,18 +162,21 @@ for (const group of timelineGroups) {
               href={`/photos/?p=${photo.id}`}
               data-photo-open={photo.id}
               data-photo-index={index}
+              data-photo-album={photo.album ?? ''}
               data-photo-width={photo.width}
               data-photo-height={photo.height}
               data-astro-prefetch="false"
               aria-label={`Open photo: ${photo.caption}`}
               style={`aspect-ratio: ${photo.width} / ${photo.height}`}
+              hidden={index >= PAGE_SIZE}
             >
               <img
                 src={photo.src}
                 alt={photo.alt}
                 width={photo.width}
                 height={photo.height}
-                loading={index < 4 ? 'eager' : 'lazy'}
+                loading={index < PAGE_SIZE ? 'eager' : 'lazy'}
+                fetchpriority={index === 0 ? 'high' : undefined}
                 decoding="async"
                 draggable={false}
               />
@@ -167,6 +205,7 @@ for (const group of timelineGroups) {
               class="ph-tl-group"
               data-photo-group
               aria-labelledby={`ph-tl-${group.key}`}
+              hidden={!group.items.some(isFirstPage)}
             >
               <h2 class="ph-tl-year" id={`ph-tl-${group.key}`}>
                 {group.label}
@@ -176,6 +215,8 @@ for (const group of timelineGroups) {
                   <article
                     class="ph-tl-item"
                     data-photo-index={indexById.get(photo.id)}
+                    data-photo-album={photo.album ?? ''}
+                    hidden={!isFirstPage(photo)}
                   >
                     <a
                       class="ph-tl-media"
@@ -189,7 +230,8 @@ for (const group of timelineGroups) {
                         alt={photo.alt}
                         width={photo.width}
                         height={photo.height}
-                        loading="lazy"
+                        loading={isFirstPage(photo) ? 'eager' : 'lazy'}
+                        fetchpriority={indexById.get(photo.id) === 0 ? 'high' : undefined}
                         decoding="async"
                         draggable={false}
                         style={`aspect-ratio: ${photo.width} / ${photo.height}`}

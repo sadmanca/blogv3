@@ -1,6 +1,7 @@
 import * as arcade from './arcade'
 import * as guestbook from './guestbook'
 import * as katex from './katex'
+import * as library from './library'
 import * as linkPreviews from './link-previews'
 import * as mediaGrid from './media-grid'
 import * as photos from './photos'
@@ -40,6 +41,7 @@ const controllers: Controller[] = [
   seasonal,
   stories,
   photos,
+  library,
   mediaGrid,
   linkPreviews,
   katex,

@@ -98,6 +98,12 @@ function initGallery(signal: AbortSignal): (() => void) | null {
   const nextBtn = gallery.querySelector<HTMLButtonElement>('[data-photos-next]')
   const pageButtons = Array.from(gallery.querySelectorAll<HTMLButtonElement>('[data-photos-page]'))
   const pageLabel = gallery.querySelector<HTMLElement>('[data-photos-page-label]')
+  const albumButtons = Array.from(
+    gallery.querySelectorAll<HTMLButtonElement>('[data-photos-album]'),
+  )
+  const validAlbums = new Set(
+    albumButtons.map((button) => button.dataset.photosAlbum ?? '').filter(Boolean),
+  )
 
   const maxIndex = items.reduce((max, el) => {
     const index = Number(el.dataset.photoIndex)
@@ -106,11 +112,19 @@ function initGallery(signal: AbortSignal): (() => void) | null {
   const total = maxIndex + 1
   if (total <= 0) return null
   const pageSize = Math.max(1, Number(gallery.dataset.pageSize) || 3)
-  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+
+  const albumsByIndex: string[] = Array.from({ length: total }, () => '')
+  for (const el of items) {
+    const index = Number(el.dataset.photoIndex)
+    if (Number.isInteger(index) && index >= 0 && index < total) {
+      albumsByIndex[index] = el.dataset.photoAlbum ?? ''
+    }
+  }
 
   const params = new URLSearchParams(location.search)
   const urlView = params.get('view')
   const urlLoad = params.get('load')
+  const urlAlbum = params.get('album')
   const savedView = readStored(VIEW_KEY)
   const savedLoad = readStored(LOAD_KEY)
 
@@ -126,12 +140,28 @@ function initGallery(signal: AbortSignal): (() => void) | null {
       : savedLoad === 'pages'
         ? 'pages'
         : 'infinite'
+  let album: string = urlAlbum && validAlbums.has(urlAlbum) ? urlAlbum : 'all'
   const requestedPage = Math.trunc(Number(params.get('page')))
-  let page = Math.min(
-    totalPages,
-    Math.max(1, Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1),
-  )
-  let visibleCount = loadMode === 'infinite' ? Math.min(total, pageSize) : Math.min(total, page * pageSize)
+  let page = Math.max(1, Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1)
+
+  let filteredIndices: number[] = []
+  let positionByIndex = new Map<number, number>()
+  let filteredTotal = 0
+  let filteredTotalPages = 1
+  let visibleCount = pageSize
+
+  const rebuildFilter = () => {
+    filteredIndices = []
+    for (let index = 0; index < total; index += 1) {
+      if (album === 'all' || albumsByIndex[index] === album) filteredIndices.push(index)
+    }
+    positionByIndex = new Map(filteredIndices.map((index, position) => [index, position]))
+    filteredTotal = filteredIndices.length
+    filteredTotalPages = Math.max(1, Math.ceil(filteredTotal / pageSize))
+    if (page > filteredTotalPages) page = filteredTotalPages
+  }
+  rebuildFilter()
+  visibleCount = Math.min(pageSize, filteredTotal)
 
   let previouslyVisible = new Set<number>()
   let firstApply = true
@@ -144,6 +174,8 @@ function initGallery(signal: AbortSignal): (() => void) | null {
       const url = new URL(location.href)
       if (view === 'timeline') url.searchParams.set('view', 'timeline')
       else url.searchParams.delete('view')
+      if (album !== 'all') url.searchParams.set('album', album)
+      else url.searchParams.delete('album')
       if (loadMode === 'pages') {
         url.searchParams.set('load', 'pages')
         if (page > 1) url.searchParams.set('page', String(page))
@@ -169,16 +201,25 @@ function initGallery(signal: AbortSignal): (() => void) | null {
     })
   }
 
+  const updateAlbumButtons = () => {
+    albumButtons.forEach((button) => {
+      const active = (button.dataset.photosAlbum ?? 'all') === album
+      button.setAttribute('aria-pressed', String(active))
+    })
+  }
+
   const updatePagination = () => {
-    if (prevBtn) prevBtn.disabled = page <= 1
-    if (nextBtn) nextBtn.disabled = page >= totalPages
+    if (prevBtn) prevBtn.disabled = filteredTotal === 0 || page <= 1
+    if (nextBtn) nextBtn.disabled = filteredTotal === 0 || page >= filteredTotalPages
     pageButtons.forEach((button) => {
       const value = Number(button.dataset.photosPage)
       if (value === page) button.setAttribute('aria-current', 'page')
       else button.removeAttribute('aria-current')
-      button.hidden = value > totalPages
+      button.hidden = value > filteredTotalPages
     })
-    if (pageLabel) pageLabel.textContent = `Page ${page} of ${totalPages}`
+    if (pageLabel) {
+      pageLabel.textContent = `Page ${page} of ${filteredTotalPages}`
+    }
   }
 
   const updateLoadUi = () => {
@@ -186,19 +227,26 @@ function initGallery(signal: AbortSignal): (() => void) | null {
       if (statusEl) statusEl.textContent = ''
       return
     }
-    const remaining = visibleCount < total
+    const remaining = filteredTotal > 0 && visibleCount < filteredTotal
     if (moreBtn) moreBtn.hidden = !remaining
     if (statusEl) {
-      statusEl.textContent = remaining
-        ? `Showing ${visibleCount} of ${total} photos`
-        : `All ${total} photos loaded`
+      if (filteredTotal === 0) {
+        statusEl.textContent = 'No photos in this album'
+      } else if (remaining) {
+        const noun = filteredTotal === 1 ? 'photo' : 'photos'
+        statusEl.textContent = `Showing ${visibleCount} of ${filteredTotal} ${noun}`
+      } else {
+        statusEl.textContent = `All ${filteredTotal} ${filteredTotal === 1 ? 'photo' : 'photos'} loaded`
+      }
     }
   }
 
   const isIndexVisible = (index: number) => {
-    if (loadMode === 'infinite') return index >= 0 && index < visibleCount
+    const position = positionByIndex.get(index)
+    if (position === undefined) return false
+    if (loadMode === 'infinite') return position < visibleCount
     const start = (page - 1) * pageSize
-    return index >= start && index < start + pageSize
+    return position >= start && position < start + pageSize
   }
 
   const applyVisibility = (reveal: boolean) => {
@@ -269,8 +317,8 @@ function initGallery(signal: AbortSignal): (() => void) | null {
   }
 
   const loadMore = () => {
-    if (loadMode !== 'infinite' || visibleCount >= total) return
-    visibleCount = Math.min(total, visibleCount + pageSize)
+    if (loadMode !== 'infinite' || visibleCount >= filteredTotal) return
+    visibleCount = Math.min(filteredTotal, visibleCount + pageSize)
     applyVisibility(true)
     updateLoadUi()
     scheduleMasonry()
@@ -279,7 +327,7 @@ function initGallery(signal: AbortSignal): (() => void) | null {
 
   let autoFillDepth = 0
   const maybeAutoFill = () => {
-    if (loadMode !== 'infinite' || visibleCount >= total || !sentinel) return
+    if (loadMode !== 'infinite' || visibleCount >= filteredTotal || !sentinel) return
     if (autoFillDepth > 20) return
     const rect = sentinel.getBoundingClientRect()
     if (rect.top <= window.innerHeight + 120) {
@@ -303,7 +351,7 @@ function initGallery(signal: AbortSignal): (() => void) | null {
   const setLoadMode = (nextLoad: LoadMode, persist: boolean) => {
     loadMode = nextLoad
     page = 1
-    visibleCount = loadMode === 'infinite' ? Math.min(total, pageSize) : Math.min(total, pageSize)
+    visibleCount = Math.min(pageSize, filteredTotal)
     autoFillDepth = 0
     updateControls()
     updatePagination()
@@ -318,7 +366,7 @@ function initGallery(signal: AbortSignal): (() => void) | null {
   }
 
   const setPage = (nextPage: number, scroll: boolean) => {
-    const clamped = Math.min(totalPages, Math.max(1, nextPage))
+    const clamped = Math.min(filteredTotalPages, Math.max(1, nextPage))
     if (loadMode !== 'pages' || clamped === page) return
     page = clamped
     applyVisibility(true)
@@ -326,6 +374,25 @@ function initGallery(signal: AbortSignal): (() => void) | null {
     scheduleMasonry()
     syncGalleryUrl()
     if (scroll) scrollToGalleryTop()
+  }
+
+  const setAlbum = (nextAlbum: string, persist: boolean) => {
+    if (nextAlbum !== 'all' && !validAlbums.has(nextAlbum)) return
+    if (album === nextAlbum) return
+    album = nextAlbum
+    rebuildFilter()
+    page = 1
+    visibleCount = Math.min(pageSize, filteredTotal)
+    autoFillDepth = 0
+    updateAlbumButtons()
+    updatePagination()
+    applyVisibility(true)
+    updateLoadUi()
+    scheduleMasonry()
+    if (persist) {
+      syncGalleryUrl()
+      if (loadMode === 'infinite') requestAnimationFrame(maybeAutoFill)
+    }
   }
 
   // Wire controls
@@ -349,6 +416,16 @@ function initGallery(signal: AbortSignal): (() => void) | null {
       { signal },
     )
   })
+  albumButtons.forEach((button) => {
+    button.addEventListener(
+      'click',
+      () => {
+        const nextAlbum = button.dataset.photosAlbum ?? 'all'
+        setAlbum(nextAlbum, true)
+      },
+      { signal },
+    )
+  })
   moreBtn?.addEventListener(
     'click',
     () => {
@@ -366,6 +443,89 @@ function initGallery(signal: AbortSignal): (() => void) | null {
       { signal },
     )
   })
+
+  // Roving arrow-key navigation between visible photo tiles in the active view.
+  gallery.addEventListener(
+    'keydown',
+    (event) => {
+      const target = event.target as HTMLElement | null
+      const anchor = target?.closest<HTMLAnchorElement>('[data-photo-open]')
+      if (!anchor) return
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      const key = event.key
+      if (!['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) {
+        return
+      }
+      const activeView = gallery.querySelector<HTMLElement>(
+        view === 'masonry' ? '.ph-view-masonry' : '.ph-view-timeline',
+      )
+      if (!activeView) return
+      const anchors = Array.from(
+        activeView.querySelectorAll<HTMLAnchorElement>('[data-photo-open]'),
+      ).filter((el) => el.offsetParent !== null && !el.closest('[hidden]'))
+      if (anchors.length < 2) return
+      const currentIndex = anchors.indexOf(anchor)
+      if (currentIndex < 0) return
+      event.preventDefault()
+      if (key === 'Home') {
+        anchors[0].focus()
+        return
+      }
+      if (key === 'End') {
+        anchors[anchors.length - 1].focus()
+        return
+      }
+
+      const rect = anchor.getBoundingClientRect()
+      const cx = rect.left + rect.width / 2
+      const cy = rect.top + rect.height / 2
+      const candidates = anchors
+        .map((el, index) => ({ el, index, rect: el.getBoundingClientRect() }))
+        .filter((candidate) => candidate.index !== currentIndex)
+
+      type Candidate = (typeof candidates)[number]
+      let next: Candidate | undefined
+      if (key === 'ArrowRight' || key === 'ArrowLeft') {
+        const axis = key === 'ArrowRight' ? 1 : -1
+        next = candidates
+          .filter((candidate) => {
+            const ccx = candidate.rect.left + candidate.rect.width / 2
+            const ccy = candidate.rect.top + candidate.rect.height / 2
+            const dx = (ccx - cx) * axis
+            const sameRow =
+              Math.abs(ccy - cy) <= Math.max(rect.height, candidate.rect.height) * 0.85
+            return dx > 4 && sameRow
+          })
+          .sort(
+            (a, b) =>
+              Math.abs(a.rect.left + a.rect.width / 2 - cx) -
+              Math.abs(b.rect.left + b.rect.width / 2 - cx),
+          )[0]
+      } else {
+        const axis = key === 'ArrowDown' ? 1 : -1
+        next = candidates
+          .filter((candidate) => {
+            const ccy = candidate.rect.top + candidate.rect.height / 2
+            const dy = (ccy - cy) * axis
+            const overlapX =
+              Math.min(rect.right, candidate.rect.right) -
+              Math.max(rect.left, candidate.rect.left)
+            return dy > 4 && overlapX > 0
+          })
+          .sort(
+            (a, b) =>
+              Math.abs(a.rect.top + a.rect.height / 2 - cy) -
+              Math.abs(b.rect.top + b.rect.height / 2 - cy),
+          )[0]
+      }
+      if (!next) {
+        const delta = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : -1
+        next = candidates.find((candidate) => candidate.index === currentIndex + delta)
+      }
+      next?.el.focus()
+    },
+    { signal },
+  )
 
   // Observers: masonry re-layout + infinite-scroll sentinel
   let resizeObserver: ResizeObserver | null = null
@@ -389,8 +549,9 @@ function initGallery(signal: AbortSignal): (() => void) | null {
     intersectionObserver.observe(sentinel)
   }
 
-  // Apply initial view/visibility state.
+  // Apply initial view/filter/visibility state.
   updateControls()
+  updateAlbumButtons()
   updatePagination()
   applyVisibility(false)
   updateLoadUi()

@@ -14,6 +14,25 @@ export type ChangelogEntry = {
 export const CHANGELOG: ChangelogEntry[] = [
   {
     date: '2026-12-30',
+    title: '2026 in review, a Library, Now, Photos upgrades & two more arcade games',
+    description:
+      'A big end-of-year batch: a tabbed Library hub, Year in Review pages for every year, a Now page, album filters + filmstrip + slideshow in Photos, 2026 reading/watching wrap-ups, and two new arcade games.',
+    tags: ['library', 'photos', 'arcade', 'stats', 'seo', 'new'],
+    href: '/library/',
+    items: [
+      'New /library/ hub: Reading and Watching tabs with recent covers, top-rated lists, stats, and links to the full shelves',
+      'Year in Review pages at /year/<year>/ (2012–2026 where data exists): totals, average ratings, reading/screen grids, highest-rated lists, writing from that year, and a year switcher',
+      '2026 wrap-up posts: “What I read in 2026” and “What I watched in 2026” (28 posts total)',
+      'New /now/ page and a homepage Now strip with the latest book, screen title, photos, and writing',
+      'Photos upgrades: album filter chips (UofT Capstone, Gym, Portraits), arrow-key grid navigation, viewer filmstrip thumbnails, slideshow play/pause, share + download buttons, and a `photos:suggest` curation helper',
+      'Stories: added books-2024 and watched-2024 highlights (9 highlights total)',
+      'Arcade: Passport Match (a memory game with 8 country pairs) and Sadman Trivia (5 questions from real site data) — 5 games total',
+      '/stats/ expanded: pages per year, book rating distribution, titles watched per year, screen rating distribution, most active month, active months, and longest monthly posting streak',
+      'Platform: JSON-LD structured data (WebSite, Person, BlogPosting, BreadcrumbList), /llms.txt, an explicit AI crawler policy in robots.txt, a skip-to-content link, and /api/photos.json + /api/stories.json',
+    ],
+  },
+  {
+    date: '2026-12-30',
     title: 'Stories got Instagram gestures + a new Photos page',
     description:
       'Stories now advance on tap, switch on swipe, and pause on hold — and /photos/ is a new gallery with masonry/timeline layouts and infinite or paged loading.',

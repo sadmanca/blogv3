@@ -2,6 +2,7 @@
 import { DitherAurora } from 'astro-dither'
 import BlogCard from '@/components/blog-card.astro'
 import ContinueReading from '@/components/ContinueReading.astro'
+import NowStrip from '@/components/NowStrip.astro'
 import StoriesTray from '@/components/StoriesTray.astro'
 import Link from '@/components/link.astro'
 import PageHead from '@/components/page-head.astro'
@@ -59,6 +60,7 @@ const stories = await getStories()
   </section>
   <StoriesTray stories={stories} />
   <ContinueReading />
+  <NowStrip />
   <section class="flex flex-col gap-y-4">
     <h2 class="text-2xl font-medium">Latest posts</h2>
     <ul class="flex flex-col gap-y-4">

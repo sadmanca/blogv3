@@ -20,12 +20,32 @@ interface Props {
 }
 
 const { items } = Astro.props
+
+const site = Astro.site ?? new URL('https://sadman.ca')
+const currentPath = Astro.url.pathname
+const trail = [
+  { name: 'Home', url: new URL('/', site).href },
+  ...items.map((item) => ({
+    name: item.label,
+    url: item.href ? new URL(item.href, site).href : new URL(currentPath, site).href,
+  })),
+]
+const breadcrumbJsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: trail.map((entry, index) => ({
+    '@type': 'ListItem',
+    position: index + 1,
+    name: entry.name,
+    item: entry.url,
+  })),
+}).replace(/</g, '\\u003c')
 ---
 
 <Breadcrumb>
   <BreadcrumbList>
     <BreadcrumbItem>
-      <BreadcrumbLink href="/">
+      <BreadcrumbLink href="/" aria-label="Home">
         <Icon name="lucide:home" class="size-4 shrink-0" />
       </BreadcrumbLink>
     </BreadcrumbItem>
@@ -59,3 +79,4 @@ const { items } = Astro.props
     }
   </BreadcrumbList>
 </Breadcrumb>
+<script type="application/ld+json" set:html={breadcrumbJsonLd} />

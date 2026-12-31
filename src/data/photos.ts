@@ -1,5 +1,12 @@
 import type { PhotoDefinition } from '@/lib/photo-types'
 
+/** Labels for the album filter chips on /photos/ (keyed by `PhotoDefinition.album`). */
+export const PHOTO_ALBUMS: { id: string; label: string }[] = [
+  { id: 'capstone', label: 'UofT Capstone' },
+  { id: 'gym', label: 'Gym' },
+  { id: 'portrait', label: 'Portraits' },
+]
+
 /**
  * Curated photo gallery shown on /photos/ (grid + Ramka lightbox viewer).
  * To add a photo: drop the image under public/ (e.g. public/photos/), copy
@@ -13,6 +20,7 @@ export const PHOTOS: PhotoDefinition[] = [
     height: 800,
     alt: 'A visitor speaking with students at a capstone poster board during the 2024 ECE Design Fair',
     caption: 'Talking capstone projects at the ECE Capstone Design Fair.',
+    album: 'capstone',
     location: 'Myhal Centre, UofT',
     date: 'April 2024',
     takenAt: '2024-04',
@@ -27,6 +35,7 @@ export const PHOTOS: PhotoDefinition[] = [
     height: 675,
     alt: 'The weight and cardio room at a local community centre with treadmills and weight machines',
     caption: 'The weight room at my local community centre. The hardest part is showing up.',
+    album: 'gym',
     location: 'Toronto',
     date: 'April 2025',
     takenAt: '2025-04',
@@ -40,6 +49,7 @@ export const PHOTOS: PhotoDefinition[] = [
     height: 800,
     alt: 'Professor Roman Genov examining a student capstone hardware project with a team',
     caption: 'Professor Roman Genov checks out a capstone team’s project at the ECE Design Fair.',
+    album: 'capstone',
     location: 'Myhal Centre, UofT',
     date: 'April 2024',
     takenAt: '2024-04',
@@ -54,6 +64,7 @@ export const PHOTOS: PhotoDefinition[] = [
     height: 810,
     alt: 'Selfie of Sadman in a white shirt at the gym on his first day back',
     caption: 'First day back at the gym after years away.',
+    album: 'gym',
     location: 'Toronto',
     date: 'April 25, 2025',
     takenAt: '2025-04-25',
@@ -67,6 +78,7 @@ export const PHOTOS: PhotoDefinition[] = [
     height: 433,
     alt: 'Fourth-year ECE students presenting their projects in a crowded lecture hall at the 2023 ECE Capstone Design Fair',
     caption: 'A packed Myhal Centre for the 2023 ECE Capstone Design Fair.',
+    album: 'capstone',
     location: 'Myhal Centre, UofT',
     date: 'April 2023',
     takenAt: '2023-04',
@@ -81,6 +93,7 @@ export const PHOTOS: PhotoDefinition[] = [
     height: 800,
     alt: 'Crowds packed into the Bahen Centre atrium for the ECE Capstone Design Fair on April 5, 2019',
     caption: 'The crowd at the Bahen Centre for the 2019 ECE Capstone Design Fair.',
+    album: 'capstone',
     location: 'Bahen Centre, UofT',
     date: 'April 5, 2019',
     takenAt: '2019-04-05',
@@ -95,5 +108,6 @@ export const PHOTOS: PhotoDefinition[] = [
     height: 768,
     alt: 'Black-and-white portrait of Sadman Hossain',
     caption: 'Hello — that’s me. Usually behind a keyboard.',
+    album: 'portrait',
   },
 ]

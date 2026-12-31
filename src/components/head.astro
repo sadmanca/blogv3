@@ -2,6 +2,40 @@
 import { SITE } from '@/consts'
 import { ClientRouter } from 'astro:transitions'
 import Favicons from './favicons.astro'
+
+const site = (Astro.site ?? new URL(SITE.href)).href.replace(/\/$/, '')
+const globalJsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${site}/#website`,
+      url: `${site}/`,
+      name: SITE.title,
+      description: SITE.description,
+      inLanguage: SITE.locale,
+      publisher: { '@id': `${site}/#person` },
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: {
+          '@type': 'EntryPoint',
+          urlTemplate: `${site}/search/?q={search_term_string}`,
+        },
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@type': 'Person',
+      '@id': `${site}/#person`,
+      name: 'Sadman Hossain',
+      url: `${site}/about/`,
+      jobTitle: 'Software Engineer',
+      worksFor: { '@type': 'Organization', name: 'CPP Investments' },
+      address: { '@type': 'PostalAddress', addressLocality: 'Toronto', addressCountry: 'CA' },
+      sameAs: ['https://github.com/sadmanca', 'https://www.linkedin.com/in/sadmanca'],
+    },
+  ],
+}).replace(/</g, '\\u003c')
 ---
 
 <head>
@@ -75,6 +109,14 @@ import Favicons from './favicons.astro'
     title={`${SITE.title} (JSON Feed)`}
     href={new URL('feed.json', Astro.site)}
   />
+  <link
+    rel="alternate"
+    type="text/markdown"
+    title={`${SITE.title} (llms.txt)`}
+    href={new URL('llms.txt', Astro.site)}
+  />
+
+  <script type="application/ld+json" set:html={globalJsonLd} />
 
   <Favicons />
 

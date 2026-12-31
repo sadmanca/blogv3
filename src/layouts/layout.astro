@@ -112,6 +112,7 @@ const isDev = import.meta.env.DEV; // true when in development mode
     <slot name="head" />
   </Head>
   <body>
+    <a class="skip-link" href="#page-content">Skip to content</a>
     <div id="page-progress-bar" class="page-progress-bar" aria-hidden="true"></div>
     <div id="page-transition-shimmer" class="page-transition-shimmer" aria-hidden="true">
       <div class="page-shimmer-inner">
@@ -155,7 +156,7 @@ const isDev = import.meta.env.DEV; // true when in development mode
           </div>
         </div>
       </div>
-      <main class="grow" id="page-content">
+      <main class="grow" id="page-content" tabindex="-1">
         <div class={cn('mx-auto flex grow flex-col gap-y-6 px-4 pt-5', className)}>
           <slot />
         </div>

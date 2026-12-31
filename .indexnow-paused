@@ -1,0 +1,2 @@
+Temporarily pauses IndexNow submissions while the new key file is deployed and verified live.
+Delete this file once https://sadman.ca/<new-key>.txt returns 200.

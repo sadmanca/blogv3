@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, passthroughImageService } from 'astro/config'
 import cloudflare from '@astrojs/cloudflare'
@@ -35,11 +35,18 @@ const isDevCommand = process.argv.slice(2).includes('dev')
 // IndexNow key (public; also served from public/<key>.txt). Workers Builds
 // injects WORKERS_CI=1 and CI=true; local builds only submit when
 // INDEXNOW_ENABLED=true. INDEXNOW_ENABLED=false disables it anywhere.
-const INDEXNOW_KEY = 'd72f5e4d6efbc450ac22f0b9ed40293b'
+// NOTE: the key file must be live on the site before the first submission for
+// a key (IndexNow/Bing permanently rejects keys submitted before the file is
+// reachable), so new-key deploys keep INDEXNOW_ENABLED=false until verified.
+const INDEXNOW_KEY = '1bda5f1b1b6f8494b5fddfd15061e691'
 const isCiBuild = process.env.WORKERS_CI === '1' || process.env.CI === 'true'
+// A committed `.indexnow-paused` marker disables submission for the build that
+// deploys a brand-new key file (the key must be live before the first POST).
+const indexnowPaused = existsSync(fileURLToPath(new URL('./.indexnow-paused', import.meta.url)))
 const indexnowEnabled =
-  process.env.INDEXNOW_ENABLED === 'true' ||
-  (isCiBuild && process.env.INDEXNOW_ENABLED !== 'false')
+  !indexnowPaused &&
+  (process.env.INDEXNOW_ENABLED === 'true' ||
+    (isCiBuild && process.env.INDEXNOW_ENABLED !== 'false'))
 
 function lqipIntegration() {
   return {

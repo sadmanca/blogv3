@@ -38,11 +38,21 @@ export function buildHeadersContent() {
   Access-Control-Allow-Origin: *
   Access-Control-Expose-Headers: ETag
   Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/api/photos.json
+  Access-Control-Allow-Origin: *
+  Access-Control-Expose-Headers: ETag
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
+/api/stories.json
+  Access-Control-Allow-Origin: *
+  Access-Control-Expose-Headers: ETag
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 /feed.json
   Content-Type: application/feed+json; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
 /rss.xml
   Content-Type: application/rss+xml; charset=utf-8
   Cache-Control: public, max-age=0, must-revalidate
+/llms.txt
+  Cache-Control: public, max-age=3600, stale-while-revalidate=86400
 `
 }

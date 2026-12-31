@@ -1,0 +1,446 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import GoodreadsGrid from '@/components/mdx/GoodreadsGrid.astro'
+import TraktGrid from '@/components/mdx/TraktGrid.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+import { getAllPostsAndSubposts } from '@/lib/data-utils'
+import { calculateWordCountFromHtml } from '@/lib/server-utils'
+
+const formatNumber = (value: number) => new Intl.NumberFormat('en-US').format(value)
+
+export async function getStaticPaths() {
+  const [books, movies, shows, posts] = await Promise.all([
+    getCollection('hardcover_read_books'),
+    getCollection('trakt_watched_movies'),
+    getCollection('trakt_watched_shows'),
+    getAllPostsAndSubposts(),
+  ])
+
+  const yearSet = new Set<number>()
+  for (const book of books) {
+    if (!book.data.readDate) continue
+    const y = new Date(book.data.readDate).getUTCFullYear()
+    if (!Number.isNaN(y)) yearSet.add(y)
+  }
+  for (const item of [...movies, ...shows]) {
+    const y = new Date(item.data.last_watched_at).getUTCFullYear()
+    if (!Number.isNaN(y) && y >= 2010) yearSet.add(y)
+  }
+  for (const post of posts) yearSet.add(post.data.date.getUTCFullYear())
+  yearSet.add(new Date().getFullYear())
+
+  const years = [...yearSet].sort((a, b) => b - a)
+  const postIds = new Set(posts.map((post) => post.id))
+
+  return years.map((year) => {
+    const yearBooks = books
+      .filter((book) => book.data.readDate && new Date(book.data.readDate).getUTCFullYear() === year)
+      .sort((a, b) => (b.data.readDate ?? '').localeCompare(a.data.readDate ?? ''))
+    const yearMovies = movies
+      .filter((movie) => new Date(movie.data.last_watched_at).getUTCFullYear() === year)
+      .sort((a, b) => b.data.last_watched_at.localeCompare(a.data.last_watched_at))
+    const yearShows = shows
+      .filter((show) => new Date(show.data.last_watched_at).getUTCFullYear() === year)
+      .sort((a, b) => b.data.last_watched_at.localeCompare(a.data.last_watched_at))
+    const yearPosts = posts
+      .filter((post) => post.data.date.getUTCFullYear() === year)
+      .sort((a, b) => b.data.date.getTime() - a.data.date.getTime())
+      .map((post) => {
+        const words = calculateWordCountFromHtml(post.body ?? '')
+        return {
+          id: post.id,
+          title: post.data.title,
+          description: post.data.description,
+          date: post.data.date.toISOString(),
+          words,
+          minutes: Math.max(1, Math.round(words / 200)),
+        }
+      })
+
+    const ratedBooks = yearBooks.filter((book) => book.data.rating > 0)
+    const ratedMovies = yearMovies.filter((movie) => movie.data.rating > 0)
+    const ratedShows = yearShows.filter((show) => show.data.rating > 0)
+    const screenRated = ratedMovies.length + ratedShows.length
+    const screenAvg = screenRated
+      ? (ratedMovies.reduce((sum, item) => sum + item.data.rating, 0) +
+          ratedShows.reduce((sum, item) => sum + item.data.rating, 0)) /
+        screenRated
+      : 0
+
+    return {
+      params: { year: String(year) },
+      props: {
+        year,
+        years,
+        books: yearBooks.map((book) => ({
+          id: book.id,
+          title: book.data.title,
+          author: book.data.author,
+          rating: book.data.rating,
+          pages: book.data.pages ?? 0,
+          cover: book.data.cover,
+          url: book.data.hardcoverUrl,
+        })),
+        pages: yearBooks.reduce((sum, book) => sum + (book.data.pages ?? 0), 0),
+        bookAvg: ratedBooks.length
+          ? ratedBooks.reduce((sum, book) => sum + book.data.rating, 0) / ratedBooks.length
+          : 0,
+        fiveStarBooks: ratedBooks.filter((book) => book.data.rating >= 5).length,
+        moviesCount: yearMovies.length,
+        showsCount: yearShows.length,
+        screenAvg,
+        screenRated,
+        topBooks: [...ratedBooks]
+          .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+          .slice(0, 5)
+          .map((book) => ({
+            title: book.data.title,
+            author: book.data.author,
+            rating: book.data.rating,
+            url: book.data.hardcoverUrl,
+          })),
+        topMovies: [...ratedMovies]
+          .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+          .slice(0, 5)
+          .map((movie) => ({ title: movie.data.title, rating: movie.data.rating, imdb: movie.data.imdb })),
+        topShows: [...ratedShows]
+          .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+          .slice(0, 5)
+          .map((show) => ({ title: show.data.title, rating: show.data.rating, imdb: show.data.imdb })),
+        posts: yearPosts,
+        words: yearPosts.reduce((sum, post) => sum + post.words, 0),
+        minutes: yearPosts.reduce((sum, post) => sum + post.minutes, 0),
+        readingPost: postIds.has(`what-i-read-in-${year}`) ? `/blog/what-i-read-in-${year}/` : null,
+        watchingPost: postIds.has(`what-i-watched-in-${year}`) ? `/blog/what-i-watched-in-${year}/` : null,
+      },
+    }
+  })
+}
+
+const {
+  year,
+  years,
+  books,
+  pages,
+  bookAvg,
+  fiveStarBooks,
+  moviesCount,
+  showsCount,
+  screenAvg,
+  screenRated,
+  topBooks,
+  topMovies,
+  topShows,
+  posts,
+  words,
+  minutes,
+  readingPost,
+  watchingPost,
+} = Astro.props
+
+const yearIndex = years.indexOf(year)
+const newerYear = yearIndex > 0 ? years[yearIndex - 1] : null
+const olderYear = yearIndex >= 0 && yearIndex < years.length - 1 ? years[yearIndex + 1] : null
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title={`${year} in review`}
+    description={`A look back at ${year} on sadman.ca — books read, movies and shows watched, and posts written.`}
+  />
+  <Breadcrumbs items={[{ label: `${year} in review`, icon: 'lucide:calendar-days' }]} />
+
+  <header class="mt-2 mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <p class="text-xs font-semibold uppercase tracking-[0.14em] text-[#723c0c]/80 dark:text-[#f3c98b]">
+        Year in review
+      </p>
+      <h1 class="mt-1 text-5xl font-black tracking-tight sm:text-6xl">{year} in review</h1>
+      <p class="mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
+        Everything I read, watched, and wrote in {year}, pulled straight from the site's build data.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <Link
+        href="/library/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-[#723c0c]/25 bg-[#fcf9e6]/40 px-3.5 py-1.5 text-sm font-medium text-[#723c0c] transition-colors hover:bg-[#723c0c]/10 dark:border-[#fcf9e6]/25 dark:bg-[#723c0c]/25 dark:text-[#fcf9e6]"
+      >
+        <Icon name="lucide:library" class="size-4" /> Library
+      </Link>
+      <Link
+        href="/stats/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+      >
+        <Icon name="lucide:bar-chart-3" class="size-4" /> All stats
+      </Link>
+    </div>
+  </header>
+
+  {
+    (readingPost || watchingPost) && (
+      <div class="mb-8 flex flex-wrap gap-2">
+        {readingPost && (
+          <Link
+            href={readingPost}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[#723c0c] px-4 py-1.5 text-sm font-semibold text-[#fcf9e6] transition-opacity hover:opacity-85 dark:bg-[#fcf9e6] dark:text-[#723c0c]"
+          >
+            <Icon name="lucide:book-open-text" class="size-4" /> What I read in {year}
+          </Link>
+        )}
+        {watchingPost && (
+          <Link
+            href={watchingPost}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[#723c0c] px-4 py-1.5 text-sm font-semibold text-[#fcf9e6] transition-opacity hover:opacity-85 dark:bg-[#fcf9e6] dark:text-[#723c0c]"
+          >
+            <Icon name="lucide:film" class="size-4" /> What I watched in {year}
+          </Link>
+        )}
+      </div>
+    )
+  }
+
+  <section aria-label={`${year} totals`} class="mb-10 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+        <Icon name="lucide:book-open-text" class="h-3.5 w-3.5" /> Books read
+      </div>
+      <div class="mt-2 text-2xl font-black sm:text-3xl">{books.length}</div>
+      <div class="mt-1 text-xs text-muted-foreground sm:text-sm">
+        {formatNumber(pages)} pages · {fiveStarBooks} five-star
+      </div>
+    </div>
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+        <Icon name="lucide:clapperboard" class="h-3.5 w-3.5" /> Screen watched
+      </div>
+      <div class="mt-2 text-2xl font-black sm:text-3xl">{moviesCount + showsCount}</div>
+      <div class="mt-1 text-xs text-muted-foreground sm:text-sm">
+        {moviesCount} movies · {showsCount} shows
+      </div>
+    </div>
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+        <Icon name="lucide:star" class="h-3.5 w-3.5" /> Average ratings
+      </div>
+      <div class="mt-2 text-2xl font-black sm:text-3xl">
+        {books.length || screenRated
+          ? `${bookAvg ? bookAvg.toFixed(1) : '—'} / ${screenAvg ? screenAvg.toFixed(1) : '—'}`
+          : '—'}
+      </div>
+      <div class="mt-1 text-xs text-muted-foreground sm:text-sm">books / screen</div>
+    </div>
+    <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+      <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+        <Icon name="lucide:pencil" class="h-3.5 w-3.5" /> Posts written
+      </div>
+      <div class="mt-2 text-2xl font-black sm:text-3xl">{posts.length}</div>
+      <div class="mt-1 text-xs text-muted-foreground sm:text-sm">
+        {formatNumber(words)} words · ≈ {minutes} min
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="year-reading-heading" class="mb-12 space-y-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div>
+        <h2 id="year-reading-heading" class="text-2xl font-bold">Reading</h2>
+        <p class="text-sm text-muted-foreground">
+          {books.length
+            ? `${books.length} books · ${formatNumber(pages)} pages · ${bookAvg ? bookAvg.toFixed(2) : '—'} average rating`
+            : `No books logged with a finished date in ${year}.`}
+        </p>
+      </div>
+      <Link href="/reading/" class="text-sm font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+        Reading page →
+      </Link>
+    </div>
+    {
+      topBooks.length > 0 && (
+        <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+          <h3 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Highest rated
+          </h3>
+          <ol class="grid gap-1.5 text-sm sm:grid-cols-2">
+            {topBooks.map((book, index) => (
+              <li class="flex items-baseline gap-2">
+                <span class="w-4 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                <a
+                  href={book.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="min-w-0 flex-1 truncate hover:underline"
+                >
+                  {book.title}
+                </a>
+                <span class="truncate text-xs text-muted-foreground">{book.author}</span>
+                <span class="font-mono text-xs text-[#723c0c] dark:text-[#f3c98b]">{book.rating}★</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )
+    }
+    {books.length > 0 && <GoodreadsGrid filterYear={year} gridMarginTop={2} />}
+  </section>
+
+  <section aria-labelledby="year-screen-heading" class="mb-12 space-y-5">
+    <div class="flex flex-wrap items-baseline justify-between gap-2">
+      <div>
+        <h2 id="year-screen-heading" class="text-2xl font-bold">Screen</h2>
+        <p class="text-sm text-muted-foreground">
+          {moviesCount + showsCount
+            ? `${moviesCount} movies + ${showsCount} shows · ${screenRated ? `${screenAvg.toFixed(2)} average rating across ${screenRated} rated titles` : 'no ratings yet'}`
+            : `Nothing logged on Trakt in ${year}.`}
+        </p>
+      </div>
+      <Link href="/watching/" class="text-sm font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+        Watching page →
+      </Link>
+    </div>
+    {
+      (topMovies.length > 0 || topShows.length > 0) && (
+        <div class="grid gap-4 sm:grid-cols-2">
+          {topMovies.length > 0 && (
+            <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+              <h3 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                Top movies
+              </h3>
+              <ol class="space-y-1 text-sm">
+                {topMovies.map((movie, index) => (
+                  <li class="flex items-baseline gap-2">
+                    <span class="w-4 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                    <a
+                      href={`https://www.imdb.com/title/${movie.imdb}/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="min-w-0 flex-1 truncate hover:underline"
+                    >
+                      {movie.title}
+                    </a>
+                    <span class="font-mono text-xs text-[#723c0c] dark:text-[#f3c98b]">{movie.rating}/10</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {topShows.length > 0 && (
+            <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+              <h3 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                Top shows
+              </h3>
+              <ol class="space-y-1 text-sm">
+                {topShows.map((show, index) => (
+                  <li class="flex items-baseline gap-2">
+                    <span class="w-4 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                    <a
+                      href={`https://www.imdb.com/title/${show.imdb}/`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="min-w-0 flex-1 truncate hover:underline"
+                    >
+                      {show.title}
+                    </a>
+                    <span class="font-mono text-xs text-[#723c0c] dark:text-[#f3c98b]">{show.rating}/10</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </div>
+      )
+    }
+    {
+      moviesCount > 0 && (
+        <div>
+          <h3 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            Movies
+          </h3>
+          <TraktGrid filterYear={year} type="movies" gridMarginTop={2} />
+        </div>
+      )
+    }
+    {
+      showsCount > 0 && (
+        <div>
+          <h3 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+            TV shows
+          </h3>
+          <TraktGrid filterYear={year} type="shows" gridMarginTop={2} />
+        </div>
+      )
+    }
+  </section>
+
+  <section aria-labelledby="year-writing-heading" class="mb-10 space-y-4">
+    <div>
+      <h2 id="year-writing-heading" class="text-2xl font-bold">Writing</h2>
+      <p class="text-sm text-muted-foreground">
+        {posts.length
+          ? `${posts.length} ${posts.length === 1 ? 'entry' : 'entries'} · ${formatNumber(words)} words · ≈ ${minutes} min of reading`
+          : `No posts published in ${year}.`}
+      </p>
+    </div>
+    {
+      posts.length > 0 && (
+        <ul class="space-y-2">
+          {posts.map((post) => (
+            <li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl border border-border/70 px-4 py-3">
+              <div class="min-w-0">
+                <Link href={`/blog/${post.id}/`} class="font-semibold hover:underline">
+                  {post.title}
+                </Link>
+                <p class="text-sm text-muted-foreground">{post.description}</p>
+              </div>
+              <span class="shrink-0 font-mono text-xs text-muted-foreground">
+                {formatNumber(post.words)} words
+              </span>
+            </li>
+          ))}
+        </ul>
+      )
+    }
+  </section>
+
+  <nav class="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5 text-sm" aria-label="Other years">
+    {
+      olderYear ? (
+        <Link href={`/year/${olderYear}/`} class="font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+          ← {olderYear}
+        </Link>
+      ) : (
+        <span />
+      )
+    }
+    <div class="flex flex-wrap justify-center gap-1.5">
+      {
+        years.map((y) => (
+          <Link
+            href={`/year/${y}/`}
+            class:list={[
+              'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+              y === year
+                ? 'bg-[#723c0c] text-[#fcf9e6] dark:bg-[#fcf9e6] dark:text-[#723c0c]'
+                : 'border border-border/70 text-muted-foreground hover:border-foreground/40 hover:text-foreground',
+            ]}
+          >
+            {y}
+          </Link>
+        ))
+      }
+    </div>
+    {
+      newerYear ? (
+        <Link href={`/year/${newerYear}/`} class="font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+          {newerYear} →
+        </Link>
+      ) : (
+        <span />
+      )
+    }
+  </nav>
+</Layout>

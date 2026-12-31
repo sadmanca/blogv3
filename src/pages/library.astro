@@ -1,0 +1,419 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+import Breadcrumbs from '@/components/breadcrumbs.astro'
+import Link from '@/components/link.astro'
+import PageHead from '@/components/page-head.astro'
+import Layout from '@/layouts/layout.astro'
+
+const HARDCOVER_PROFILE = 'https://hardcover.app/@sadmanca'
+const TRAKT_PROFILE = 'https://trakt.tv/users/sadmanca'
+
+const [books, movies, shows] = await Promise.all([
+  getCollection('hardcover_read_books'),
+  getCollection('trakt_watched_movies'),
+  getCollection('trakt_watched_shows'),
+])
+const numberFormat = new Intl.NumberFormat('en-US')
+
+// Reading
+const pagesRead = books.reduce((sum, book) => sum + (book.data.pages ?? 0), 0)
+const ratedBooks = books.filter((book) => book.data.rating > 0)
+const bookAvg = ratedBooks.length
+  ? ratedBooks.reduce((sum, book) => sum + book.data.rating, 0) / ratedBooks.length
+  : 0
+const recentBooks = [...books]
+  .filter((book) => book.data.cover)
+  .sort((a, b) => (b.data.readDate ?? '').localeCompare(a.data.readDate ?? ''))
+  .slice(0, 6)
+const booksIn2026 = books.filter(
+  (book) => book.data.readDate && new Date(book.data.readDate).getUTCFullYear() === 2026,
+).length
+
+// Watching
+type MediaItem = {
+  key: string
+  type: 'movie' | 'show'
+  title: string
+  year: number
+  rating: number
+  lastWatchedAt: string
+  poster: string | null
+  imdb: string
+}
+const toItem = (type: 'movie' | 'show') => (entry: (typeof movies)[number] | (typeof shows)[number]): MediaItem => ({
+  key: `${type}:${entry.data.id}`,
+  type,
+  title: entry.data.title,
+  year: Number(entry.data.year) || 0,
+  rating: Number(entry.data.rating) || 0,
+  lastWatchedAt: entry.data.last_watched_at,
+  poster: entry.data.poster,
+  imdb: entry.data.imdb,
+})
+const allMedia: MediaItem[] = [
+  ...movies.map(toItem('movie')),
+  ...shows.map(toItem('show')),
+].sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt))
+const ratedMedia = allMedia.filter((item) => item.rating > 0)
+const screenAvg = ratedMedia.length
+  ? ratedMedia.reduce((sum, item) => sum + item.rating, 0) / ratedMedia.length
+  : 0
+const recentMedia = allMedia.filter((item) => item.poster).slice(0, 6)
+const topMovies = [...movies]
+  .filter((item) => item.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+  .slice(0, 5)
+const topShows = [...shows]
+  .filter((item) => item.data.rating > 0)
+  .sort((a, b) => b.data.rating - a.data.rating || a.data.title.localeCompare(b.data.title))
+  .slice(0, 5)
+const mediaIn2026 = allMedia.filter((item) => new Date(item.lastWatchedAt).getUTCFullYear() === 2026).length
+---
+
+<Layout class="max-w-5xl">
+  <PageHead
+    slot="head"
+    title="Library"
+    description="Reading and watching in one place — recent books, top-rated movies and shows, stats, and year-in-review pages."
+  />
+  <Breadcrumbs items={[{ label: 'Library', icon: 'lucide:library' }]} />
+
+  <header class="mt-2 mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div>
+      <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Library</h1>
+      <p class="mt-2 max-w-2xl text-base text-muted-foreground sm:text-lg">
+        Everything I've been reading and watching, together in one place. Pick a shelf below, or jump
+        into the full library pages for filters, grids, and every rating.
+      </p>
+    </div>
+    <div class="flex flex-wrap items-center gap-2">
+      <Link
+        href="/year/2026/"
+        class="inline-flex items-center gap-1.5 rounded-full bg-[#723c0c] px-4 py-1.5 text-sm font-semibold text-[#fcf9e6] transition-opacity hover:opacity-85 dark:bg-[#fcf9e6] dark:text-[#723c0c]"
+      >
+        <Icon name="lucide:calendar-days" class="size-4" /> 2026 in review
+      </Link>
+      <Link
+        href="/stats/"
+        class="inline-flex items-center gap-1.5 rounded-full border border-border/70 px-3.5 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground"
+      >
+        <Icon name="lucide:bar-chart-3" class="size-4" /> Stats
+      </Link>
+    </div>
+  </header>
+
+  <div class="library-tabs mb-7" role="tablist" aria-label="Library shelves" data-library-tabs>
+    <button
+      type="button"
+      id="library-tab-reading"
+      role="tab"
+      class="library-tab"
+      data-library-tab="reading"
+      aria-controls="library-panel-reading"
+      aria-selected="true"
+      tabindex="0"
+    >
+      <Icon name="lucide:book-open-text" class="size-4" />
+      Reading
+      <span class="library-tab-count">{books.length}</span>
+    </button>
+    <button
+      type="button"
+      id="library-tab-watching"
+      role="tab"
+      class="library-tab"
+      data-library-tab="watching"
+      aria-controls="library-panel-watching"
+      aria-selected="false"
+      tabindex="-1"
+    >
+      <Icon name="lucide:clapperboard" class="size-4" />
+      Watching
+      <span class="library-tab-count">{movies.length + shows.length}</span>
+    </button>
+  </div>
+
+  <section
+    id="library-panel-reading"
+    role="tabpanel"
+    aria-labelledby="library-tab-reading"
+    data-library-panel="reading"
+    class="space-y-7"
+  >
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:book-open-text" class="h-3.5 w-3.5" /> Books read
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{numberFormat.format(books.length)}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">{booksIn2026} in 2026</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:layers" class="h-3.5 w-3.5" /> Pages read
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{numberFormat.format(pagesRead)}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">tracked on Hardcover</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:star" class="h-3.5 w-3.5" /> Average rating
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{bookAvg ? bookAvg.toFixed(2) : '—'}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">{ratedBooks.length} rated books</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:calendar-days" class="h-3.5 w-3.5" /> 2026
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{booksIn2026}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">books this year</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-2xl font-bold">Recently read</h2>
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <Link href="/reading/" class="font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+            Full reading page →
+          </Link>
+          <Link href="/blog/what-i-read-in-2026/" class="text-muted-foreground hover:underline">
+            What I read in 2026
+          </Link>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-3 sm:grid-cols-6">
+        {
+          recentBooks.map((book) => (
+            <a
+              href={book.data.hardcoverUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="group flex flex-col items-center gap-1.5 text-center"
+            >
+              <span class="block h-32 w-22 overflow-hidden rounded-lg bg-muted shadow-sm transition-transform duration-200 group-hover:-translate-y-1">
+                {book.data.cover && (
+                  <img
+                    src={book.data.cover}
+                    alt={book.data.title}
+                    loading="lazy"
+                    decoding="async"
+                    class="h-full w-full object-cover"
+                  />
+                )}
+              </span>
+              <span class="line-clamp-2 text-xs font-semibold leading-tight group-hover:underline">
+                {book.data.title}
+              </span>
+              <span class="text-[11px] text-muted-foreground">{book.data.author}</span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+  </section>
+
+  <section
+    id="library-panel-watching"
+    role="tabpanel"
+    aria-labelledby="library-tab-watching"
+    data-library-panel="watching"
+    class="space-y-7"
+    hidden
+  >
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:film" class="h-3.5 w-3.5" /> Movies watched
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{numberFormat.format(movies.length)}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">tracked on Trakt</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:tv" class="h-3.5 w-3.5" /> Shows watched
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{numberFormat.format(shows.length)}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">movies + shows</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:star" class="h-3.5 w-3.5" /> Average rating
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{screenAvg ? screenAvg.toFixed(2) : '—'}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">{ratedMedia.length} rated titles</div>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/35 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/15">
+        <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#723c0c]/80 dark:text-[#fcf9e6]/70">
+          <Icon name="lucide:calendar-days" class="h-3.5 w-3.5" /> 2026
+        </div>
+        <div class="mt-2 text-2xl font-black sm:text-3xl">{mediaIn2026}</div>
+        <div class="mt-1 text-xs text-muted-foreground sm:text-sm">titles logged this year</div>
+      </div>
+    </div>
+
+    <div>
+      <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-2xl font-bold">Recently watched</h2>
+        <div class="flex flex-wrap items-center gap-3 text-sm">
+          <Link href="/watching/" class="font-medium text-[#723c0c] hover:underline dark:text-[#e39a59]">
+            Full watching page →
+          </Link>
+          <Link href="/blog/what-i-watched-in-2026/" class="text-muted-foreground hover:underline">
+            What I watched in 2026
+          </Link>
+        </div>
+      </div>
+      <div class="grid grid-cols-3 gap-3 sm:grid-cols-6">
+        {
+          recentMedia.map((item) => (
+            <a
+              href={`https://www.imdb.com/title/${item.imdb}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="group flex flex-col items-center gap-1.5 text-center"
+            >
+              <span class="block h-32 w-22 overflow-hidden rounded-lg bg-muted shadow-sm transition-transform duration-200 group-hover:-translate-y-1">
+                {item.poster && (
+                  <img
+                    src={item.poster}
+                    alt={item.title}
+                    loading="lazy"
+                    decoding="async"
+                    class="h-full w-full object-cover"
+                  />
+                )}
+              </span>
+              <span class="line-clamp-2 text-xs font-semibold leading-tight group-hover:underline">
+                {item.title}
+              </span>
+              <span class="text-[11px] text-muted-foreground">
+                {item.year} · {item.type === 'movie' ? 'Movie' : 'Show'}
+              </span>
+            </a>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+        <h3 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Top movies</h3>
+        <ol class="space-y-1 text-sm">
+          {
+            topMovies.map((movie, index) => (
+              <li class="flex items-baseline gap-2">
+                <span class="w-4 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                <a
+                  href={`https://www.imdb.com/title/${movie.data.imdb}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="min-w-0 flex-1 truncate hover:underline"
+                >
+                  {movie.data.title}
+                </a>
+                <span class="font-mono text-xs text-[#723c0c] dark:text-[#f3c98b]">{movie.data.rating}/10</span>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+      <div class="rounded-xl border border-[#723c0c]/20 bg-[#fcf9e6]/25 p-4 dark:border-[#723c0c]/40 dark:bg-[#723c0c]/10">
+        <h3 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">Top shows</h3>
+        <ol class="space-y-1 text-sm">
+          {
+            topShows.map((show, index) => (
+              <li class="flex items-baseline gap-2">
+                <span class="w-4 font-mono text-xs text-muted-foreground">{index + 1}.</span>
+                <a
+                  href={`https://www.imdb.com/title/${show.data.imdb}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="min-w-0 flex-1 truncate hover:underline"
+                >
+                  {show.data.title}
+                </a>
+                <span class="font-mono text-xs text-[#723c0c] dark:text-[#f3c98b]">{show.data.rating}/10</span>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <div class="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-5 text-sm text-muted-foreground">
+    <div class="flex flex-wrap gap-4">
+      <a href={HARDCOVER_PROFILE} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 hover:text-foreground">
+        Hardcover profile <Icon name="lucide:arrow-up-right" class="size-3.5" />
+      </a>
+      <a href={TRAKT_PROFILE} target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 hover:text-foreground">
+        Trakt profile <Icon name="lucide:arrow-up-right" class="size-3.5" />
+      </a>
+      <Link href="/api/" class="hover:text-foreground">JSON API</Link>
+    </div>
+    <span class="text-xs">Synced at build time from Hardcover + Trakt.</span>
+  </div>
+</Layout>
+
+<style>
+  .library-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--foreground) 3%, var(--background));
+  }
+  .library-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 15px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 650;
+    line-height: 1.2;
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease,
+      box-shadow 150ms ease;
+  }
+  .library-tab:hover {
+    color: var(--foreground);
+  }
+  .library-tab[aria-selected='true'] {
+    background: #723c0c;
+    color: #fcf9e6;
+    box-shadow: 0 4px 14px rgb(114 60 12 / 0.22);
+  }
+  :global([data-theme='dark']) .library-tab[aria-selected='true'] {
+    background: #fcf9e6;
+    color: #723c0c;
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+  }
+  .library-tab:focus-visible {
+    outline: 2px solid #723c0c;
+    outline-offset: 2px;
+  }
+  .library-tab-count {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: color-mix(in oklab, currentColor 14%, transparent);
+    font-size: 10.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .library-tab {
+      transition: none;
+    }
+  }
+</style>

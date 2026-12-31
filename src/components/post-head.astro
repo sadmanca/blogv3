@@ -20,6 +20,29 @@ const author =
     ? post.data.authors.join(', ')
     : SITE.author
 const publishedIso = post.data.date.toISOString()
+const siteBase = site.href.replace(/\/$/, '')
+const postJsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  mainEntityOfPage: { '@type': 'WebPage', '@id': canonical.href },
+  headline: title,
+  description,
+  image: [ogImage.href],
+  datePublished: publishedIso,
+  dateModified: publishedIso,
+  url: canonical.href,
+  inLanguage: SITE.locale,
+  author: {
+    '@type': 'Person',
+    name: author,
+    url: `${siteBase}/about/`,
+  },
+  publisher: { '@id': `${siteBase}/#person` },
+  isPartOf: { '@id': `${siteBase}/#website` },
+  ...(post.data.tags && post.data.tags.length > 0
+    ? { keywords: post.data.tags.join(', ') }
+    : {}),
+}).replace(/</g, '\\u003c')
 ---
 
 <title>{`${title} · ${SITE.title}`}</title>
@@ -57,3 +80,5 @@ const publishedIso = post.data.date.toISOString()
       return <meta property="article:tag" content={tag} />
     })
 }
+
+<script type="application/ld+json" set:html={postJsonLd} />

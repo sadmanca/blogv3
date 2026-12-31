@@ -8,6 +8,100 @@ import type { StoryDefinition } from '@/lib/story-types'
  */
 export const STORIES: StoryDefinition[] = [
   {
+    id: 'books-2024',
+    title: 'What I read in 2024',
+    shortTitle: '2024 in books',
+    tag: 'Books',
+    settings: '44-book year',
+    postId: 'what-i-read-in-2024',
+    description: 'A huge reading year: 44 books, five-star sci-fi, Stephen King, and more.',
+    slides: [
+      {
+        image: '/hardcover-covers-large/427578.webp',
+        alt: 'Project Hail Mary by Andy Weir book cover',
+        caption: '5★ · Project Hail Mary by Andy Weir — one of four five-star reads in 2024.',
+        fit: 'cover',
+      },
+      {
+        image: '/hardcover-covers-large/202782.webp',
+        alt: 'Recursion by Blake Crouch book cover',
+        caption: '5★ · Recursion by Blake Crouch. 2024 was a very sci-fi year.',
+        fit: 'cover',
+      },
+      {
+        image: '/hardcover-covers-large/1084101.webp',
+        alt: 'You Like It Darker by Stephen King book cover',
+        caption: '5★ · You Like It Darker by Stephen King.',
+        fit: 'cover',
+      },
+      {
+        image: '/hardcover-covers-large/428023.webp',
+        alt: 'Atomic Habits by James Clear book cover',
+        caption: '5★ · Atomic Habits by James Clear — the last five-star of the year.',
+        fit: 'cover',
+      },
+      {
+        image: '/hardcover-covers-large/510378.webp',
+        alt: 'The List by Mick Herron book cover',
+        caption: '4★ · The List by Mick Herron — and the Slough House obsession begins.',
+        fit: 'cover',
+      },
+      {
+        image: '/hardcover-covers-large/1580460.webp',
+        alt: "The Software Engineer's Guidebook by Gergely Orosz book cover",
+        caption: '4★ · The Software Engineer’s Guidebook by Gergely Orosz. 44 books in 2024 — read the full list!',
+        fit: 'cover',
+      },
+    ],
+  },
+  {
+    id: 'watched-2024',
+    title: 'What I watched in 2024',
+    shortTitle: '2024 on screen',
+    tag: 'Watched',
+    settings: '2024 favourites',
+    postId: 'what-i-watched-in-2024',
+    description: 'The Penguin, The Office, John Wick, Ratatouille, and more from a big screen year.',
+    slides: [
+      {
+        image: '/stories/watched-2024/the-penguin.jpg',
+        alt: 'The Penguin poster',
+        caption: 'The Penguin — 10/10. One of the best things I watched in 2024.',
+        fit: 'cover',
+      },
+      {
+        image: '/stories/watched-2024/the-office.jpg',
+        alt: 'The Office poster',
+        caption: 'The Office — 10/10 comfort watch, always.',
+        fit: 'cover',
+      },
+      {
+        image: '/stories/watched-2024/john-wick-3.jpg',
+        alt: 'John Wick: Chapter 3 – Parabellum poster',
+        caption: 'John Wick: Chapter 3 – Parabellum — 10/10 action.',
+        fit: 'cover',
+      },
+      {
+        image: '/stories/watched-2024/mission-impossible-fallout.jpg',
+        alt: 'Mission: Impossible – Fallout poster',
+        caption: 'Mission: Impossible – Fallout — 10/10. The best of the series.',
+        fit: 'cover',
+      },
+      {
+        image: '/stories/watched-2024/ratatouille.jpg',
+        alt: 'Ratatouille poster',
+        caption: 'Ratatouille — 10/10, a perfect New Year’s Eve watch.',
+        fit: 'cover',
+      },
+      {
+        image: '/stories/watched-2024/the-batman.jpg',
+        alt: 'The Batman poster',
+        caption: 'The Batman — 9/10. 113 movies logged in 2024 — see the full list!',
+        fit: 'cover',
+      },
+    ],
+  },
+  {
     id: 'books-2025',
     title: 'What I read in 2025',
     shortTitle: '2025 in books',

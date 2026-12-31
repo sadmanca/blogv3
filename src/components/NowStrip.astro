@@ -1,0 +1,114 @@
+---
+import { getCollection } from 'astro:content'
+import { Icon } from '@twodft/astro-icon/components'
+import Link from '@/components/link.astro'
+import { PHOTOS } from '@/data/photos'
+
+const [books, movies, shows] = await Promise.all([
+  getCollection('hardcover_read_books'),
+  getCollection('trakt_watched_movies'),
+  getCollection('trakt_watched_shows'),
+])
+const latestBook = [...books]
+  .filter((book) => book.data.readDate && book.data.cover)
+  .sort((a, b) => (b.data.readDate ?? '').localeCompare(a.data.readDate ?? ''))[0]
+const latestMedia = [
+  ...movies.map((movie) => ({
+    type: 'Movie',
+    title: movie.data.title,
+    lastWatchedAt: movie.data.last_watched_at,
+    poster: movie.data.poster,
+    rating: movie.data.rating,
+  })),
+  ...shows.map((show) => ({
+    type: 'Show',
+    title: show.data.title,
+    lastWatchedAt: show.data.last_watched_at,
+    poster: show.data.poster,
+    rating: show.data.rating,
+  })),
+].sort((a, b) => b.lastWatchedAt.localeCompare(a.lastWatchedAt))[0]
+const latestPhoto = PHOTOS[0]
+---
+
+<section class="rounded-xl border border-border/70 p-4" aria-labelledby="now-strip-heading">
+  <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+    <h2 id="now-strip-heading" class="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+      <span class="inline-block size-2 animate-pulse rounded-full bg-emerald-500" aria-hidden="true"></span>
+      Now
+    </h2>
+    <Link href="/now/" class="text-xs font-semibold text-[#723c0c] hover:underline dark:text-[#e39a59]">
+      What I'm up to →
+    </Link>
+  </div>
+  <div class="grid gap-3 sm:grid-cols-3">
+    {
+      latestBook && (
+        <Link href="/now/" class="group flex items-center gap-3 rounded-lg border border-border/60 p-2.5 transition-colors hover:border-foreground/30">
+          {latestBook.data.cover && (
+            <img
+              src={latestBook.data.cover}
+              alt={latestBook.data.title}
+              width={64}
+              height={96}
+              loading="lazy"
+              decoding="async"
+              class="h-14 w-10 shrink-0 rounded object-cover"
+            />
+          )}
+          <span class="min-w-0">
+            <span class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Icon name="lucide:book-open-text" class="size-3" /> Reading
+            </span>
+            <span class="mt-0.5 block truncate text-sm font-semibold group-hover:underline">{latestBook.data.title}</span>
+            <span class="block truncate text-xs text-muted-foreground">{latestBook.data.author}</span>
+          </span>
+        </Link>
+      )
+    }
+    {
+      latestMedia && (
+        <Link href="/now/" class="group flex items-center gap-3 rounded-lg border border-border/60 p-2.5 transition-colors hover:border-foreground/30">
+          {latestMedia.poster ? (
+            <img
+              src={latestMedia.poster}
+              alt={latestMedia.title}
+              loading="lazy"
+              decoding="async"
+              class="h-14 w-10 shrink-0 rounded object-cover"
+            />
+          ) : null}
+          <span class="min-w-0">
+            <span class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Icon name="lucide:clapperboard" class="size-3" /> Watching
+            </span>
+            <span class="mt-0.5 block truncate text-sm font-semibold group-hover:underline">{latestMedia.title}</span>
+            <span class="block truncate text-xs text-muted-foreground">
+              {latestMedia.type}{latestMedia.rating ? ` · ${latestMedia.rating}/10` : ''}
+            </span>
+          </span>
+        </Link>
+      )
+    }
+    {
+      latestPhoto && (
+        <Link href="/now/" class="group flex items-center gap-3 rounded-lg border border-border/60 p-2.5 transition-colors hover:border-foreground/30">
+          <img
+            src={latestPhoto.src}
+            alt={latestPhoto.alt}
+            loading="lazy"
+            decoding="async"
+            class="h-14 w-14 shrink-0 rounded object-cover"
+          />
+          <span class="min-w-0">
+            <span class="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Icon name="lucide:camera" class="size-3" /> Photos
+            </span>
+            <span class="mt-0.5 block truncate text-sm font-semibold group-hover:underline">{latestPhoto.caption}</span>
+            <span class="block truncate text-xs text-muted-foreground">{latestPhoto.location ?? 'Latest snapshot'}</span>
+          </span>
+        </Link>
+      )
+    }
+  </div>
+</section>

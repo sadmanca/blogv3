@@ -13,6 +13,22 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
   - [x] `astro-indexnow@2.3.10`: key file `public/d72f5e4d6efbc450ac22f0b9ed40293b.txt` live (200); scans the 58 HTML routes in `.cloudflare/output/v1/workers/default/assets`; submits only on Workers Builds (`WORKERS_CI=1`/`CI=true`) or locally with `INDEXNOW_ENABLED=true` (`INDEXNOW_DRY_RUN=true` for a no-op plan); `.astro-indexnow-cache.json` committed with 58 hashes (regenerate via a local build/dry plan or hash script when pages change).
   - [x] `astro-dither@0.1.0`: `DitherAurora` masthead banner at the top of the homepage bio card (purple palette matching site accent, 112px mobile / 144px desktop, aria-hidden canvas, reduced-motion supported); live canvas + zero console errors verified.
 
+## Current batch (2026-12-30) — end-of-year features
+
+- [x] **2026 wrap-up posts** — `what-i-read-in-2026` (2 books / 1,076 pages, GoodreadsGrid year=2026) and `what-i-watched-in-2026` (80 movies + 30 shows; 4 Trakt grids: 8 favourite shows, 8 favourite movies, all 30 shows, all 80 movies); 28 posts total; linked from `/reading/`, `/watching/`, `/library/`, `/year/2026/`.
+- [x] **Photos upgrades** — added `album` field + `PHOTO_ALBUMS`; album filter chips (All 7, UofT Capstone 4, Gym 2, Portraits 1) with `?album=`; filtered pagination/infinite over the active album; arrow-key/Home/End grid navigation; viewer filmstrip (Ramka ThumbnailGroup/Thumbnail, active thumb scrolled into view), slideshow play/pause (4.5 s), share (Web Share API / clipboard fallback with feedback), download link; server-rendered first-page hidden state + `<noscript>` fallback (photos Lighthouse CLS 0.389 → none, perf 44 → 70); `bun run photos:suggest` helper (`scripts/photos-suggest.mjs`).
+- [x] **Stories** — added `books-2024` and `watched-2024` highlights (9 total; 6 committed 2024 posters under `public/stories/watched-2024/`).
+- [x] **Arcade** — Game 04 Passport Match (8 pairs/16 cards, moves, mismatch flip-back, best `sadman:arcade:memory:v1`) and Game 05 Sadman Trivia (12 generated questions, 5 random per round, best `sadman:arcade:trivia:v1`); 5 games total.
+- [x] **`/library/`** — tabbed Reading/Watching hub (`role=tablist`, ←/→ keys, `?tab=watching` deep link), stats cards, recent covers (6 each), top-rated lists; linked from More dropdown, footer, 404, command palette, reading/watching pages.
+- [x] **`/year/[year]/`** — Year in Review pages for every year with data (2012, 2014–2016, 2019–2026): totals, ratings, highest-rated lists, year-filtered GoodreadsGrid/TraktGrid, writing list with word counts, year switcher, and links to that year's posts.
+- [x] **`/now/` + homepage NowStrip** — latest finished book, 4 recent screen titles, 3 photos, latest 3 posts; Now strip links to `/now/`; linked from More dropdown, footer, 404, command palette.
+- [x] **`/stats/` expansion** — pages per year, book rating distribution, titles watched per year (movies/shows stacked), screen rating distribution, most active month, active months, longest monthly streak.
+- [x] **Structured data / AI / a11y / API** — WebSite+Person JSON-LD (`head.astro`), BlogPosting JSON-LD (`post-head.astro`), BreadcrumbList JSON-LD + home-link aria-label (`breadcrumbs.astro`), `/llms.txt`, robots.txt AI crawler policy, skip link, `/api/photos.json` + `/api/stories.json` with CORS/cache headers and API docs entries (28 posts, 5 endpoints), `/llms.txt` cache header.
+- [x] **Docs & changelog** — changelog entry, AGENTS.md updated, TASKS.md updated.
+- [x] **Local verification** — `astro check` 0 errors (19 hints), `astro build` success, Puppeteer suite 134/134 passed (library, year pages, now, stats, 2026 posts, stories, arcade memory/trivia, photos albums/viewer/slideshow/share/download, mobile overflow, skip link, JSON-LD, APIs, llms/robots, ClientRouter roundtrip, zero console errors).
+- [x] **Lighthouse (local preview)** — home/photos/library/year-2026: Accessibility 100, Best Practices 100, SEO 100 (performance 67/70/77/65 local preview); fixed story ring accessible-name mismatch, footer/seasonal touch targets, breadcrumb link name, photos CLS.
+- [ ] **Deploy** — preview version upload, push to main, Workers Build green, live verification, and IndexNow new-key rotation (`.indexnow-paused` for key deploy → verify live → local enabled build updates cache → remove marker) — in progress.
+
 ## Current batch (shipped)
 
 - [x] **Reading data migration: Goodreads → Hardcover** — commit `c052ca2`, Workers Build success, deployment `4f9ddccf…` at 100%
@@ -70,18 +86,18 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 
 ## Queued posts
 
-- [ ] **“What I read in 2026”** — year-in-review post: pull 2026 finished books/ratings/pages from Hardcover (`bun run hardcover:sync`), include the year grid + stats like the 2024/2025 reading posts, link from `/reading/` and `/changelog/`.
-- [ ] **“What I watched in 2026”** — year-in-review post: pull 2026 movies/shows/ratings from Trakt (`trakt_watched_*`), include grids + stats like the 2024/2025 watching posts, link from `/watching/` and `/changelog/`.
+- [x] **“What I read in 2026”** — shipped 2026-12-30 (`src/content/blog/2026-12-30-what-i-read-in-2026/index.mdx`): 2 books / 1,076 pages, `GoodreadsGrid filterYear={2026}`, linked from `/reading/`, `/library/`, `/year/2026/`, `/changelog/`.
+- [x] **“What I watched in 2026”** — shipped 2026-12-30 (`src/content/blog/2026-12-30-what-i-watched-in-2026/index.mdx`): 30 shows + 80 movies, four `TraktGrid` sections, linked from `/watching/`, `/library/`, `/year/2026/`, `/changelog/`.
 
 ## Mini games / Easter eggs — possible future additions
 
-- [ ] Guestbook Passport Memory (match visitor stamps/flags pairs) and Sadman trivia (generated from post metadata) as extra `/arcade/` games later.
+- [x] Passport Match (8 country-stamp pairs) and Sadman Trivia (5 questions from blog/reading metadata) — shipped as `/arcade/` Games 04 & 05 on 2026-12-30.
 
 ## Earlier brainstorm ideas (not yet scheduled)
 
 - [ ] Quote / highlight story cards (select text in a post → Satori 1080×1920 shareable card)
 - [ ] Series & collections (Software Showcase, Blaugust 2025, UofT guides → ordered navigation + series pages)
-- [ ] Reading / watching stats dashboard (partially covered by `/stats` above) + annual “Year in Review” page/story
+- [x] Reading / watching stats dashboard + annual “Year in Review” pages — expanded `/stats/` plus `/year/<year>/` pages shipped 2026-12-30 (year stories could still be added later).
 - [ ] “Ask about this post” / inline SadmanGPT (selection explain/summarize using current article as priority context)
 - [ ] Semantic ⌘K search (natural-language mode backed by the embedding index)
 - [ ] Bluesky comments + lightweight reactions on posts

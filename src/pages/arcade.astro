@@ -8,7 +8,8 @@ import { getAllPosts } from '@/lib/data-utils'
 import '@/styles/arcade.css'
 
 const posts = await getAllPosts()
-const books = (await getCollection('hardcover_read_books'))
+const booksAll = await getCollection('hardcover_read_books')
+const books = booksAll
   .filter((book) => book.data.cover)
   .slice(0, 12)
   .map((book) => ({ title: book.data.title, cover: book.data.cover }))
@@ -26,6 +27,97 @@ const sentences = posts
   }))
   .filter((item) => item.text.length >= 55 && item.text.length <= 180)
   .slice(0, 16)
+
+// Passport Match: country pairs for the memory game.
+const memoryCountries = [
+  ['CA', 'Canada'],
+  ['US', 'United States'],
+  ['GB', 'United Kingdom'],
+  ['IN', 'India'],
+  ['JP', 'Japan'],
+  ['FR', 'France'],
+  ['DE', 'Germany'],
+  ['BR', 'Brazil'],
+] as const
+const toFlag = (code: string) =>
+  String.fromCodePoint(...[...code].map((char) => 0x1f1a5 + char.charCodeAt(0)))
+const memoryPairs = memoryCountries.map(([code, name]) => ({
+  id: code,
+  name,
+  flag: toFlag(code),
+}))
+
+// Sadman Trivia: generated from real blog + reading metadata.
+type TriviaQuestion = { question: string; options: string[]; answer: number; note: string }
+const triviaQuestions: TriviaQuestion[] = []
+const postYears = [...new Set(posts.map((post) => post.data.date.getUTCFullYear()))].sort(
+  (a, b) => a - b,
+)
+const allTags = [...new Set(posts.flatMap((post) => post.data.tags ?? []))]
+function rotate<T>(items: T[], offset: number) {
+  if (items.length === 0) return items
+  const k = ((offset % items.length) + items.length) % items.length
+  return [...items.slice(k), ...items.slice(0, k)]
+}
+function pickDistractors(pool: string[], correct: string, count: number, offset: number) {
+  return rotate(
+    pool.filter((item) => item !== correct),
+    offset,
+  ).slice(0, count)
+}
+const questionPosts = posts.filter((_, index) => index % 3 === 0).slice(0, 4)
+questionPosts.forEach((post, index) => {
+  const year = post.data.date.getUTCFullYear()
+  const yearOptions = [String(year), ...pickDistractors(postYears.map(String), String(year), 3, index)]
+  const rotatedYears = rotate(yearOptions, index)
+  triviaQuestions.push({
+    question: `When was “${post.data.title}” published?`,
+    options: rotatedYears,
+    answer: rotatedYears.indexOf(String(year)),
+    note: `${post.data.title} was published in ${year}.`,
+  })
+  const tag = post.data.tags?.[0]
+  if (tag) {
+    const tagOptions = [tag, ...pickDistractors(allTags, tag, 3, index)]
+    const rotatedTags = rotate(tagOptions, index + 1)
+    triviaQuestions.push({
+      question: `Which tag is attached to “${post.data.title}”?`,
+      options: rotatedTags,
+      answer: rotatedTags.indexOf(tag),
+      note: `“${post.data.title}” is tagged #${tag}.`,
+    })
+  }
+})
+const tagCounts = new Map<string, number>()
+for (const post of posts) {
+  for (const tag of post.data.tags ?? []) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
+}
+const topTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 2)
+topTags.forEach(([tag, count], index) => {
+  const nums = [count, Math.max(1, count - 1), count + 2, count + 4, count + 6]
+  const unique = [...new Set(nums)].map(String)
+  const options = rotate(unique.slice(0, 4), index)
+  triviaQuestions.push({
+    question: `How many posts are tagged #${tag}?`,
+    options,
+    answer: options.indexOf(String(count)),
+    note: `#${tag} appears on ${count} posts.`,
+  })
+})
+const authorBooks = booksAll
+  .filter((book) => book.data.author && book.data.cover)
+  .slice(0, 6)
+const authors = [...new Set(booksAll.map((book) => book.data.author))]
+authorBooks.slice(0, 2).forEach((book, index) => {
+  const author = book.data.author
+  const options = rotate([author, ...pickDistractors(authors, author, 3, index)], index)
+  triviaQuestions.push({
+    question: `Who wrote “${book.data.title}”?`,
+    options,
+    answer: options.indexOf(author),
+    note: `“${book.data.title}” is by ${author}.`,
+  })
+})
 
 const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003c')
 ---
@@ -45,7 +137,7 @@ const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003
     </div>
     <h1 class="text-5xl font-black tracking-tight sm:text-6xl">Arcade</h1>
     <p class="max-w-2xl text-muted-foreground">
-      Three small games hidden off to the side of the blog. No sign-in, no tracking — high scores live
+      Five small games hidden off to the side of the blog. No sign-in, no tracking — high scores live
       only in this browser. Old-school players might know a certain code.
     </p>
   </header>
@@ -166,6 +258,78 @@ const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003
           Accuracy: <span data-type-acc>100%</span>
         </p>
       </article>
+
+      <article class="arcade-card" data-game="memory" aria-labelledby="arcade-memory-title">
+        <div class="arcade-card-head">
+          <div>
+            <p class="arcade-kicker">Game 04</p>
+            <h2 id="arcade-memory-title" class="text-2xl font-bold">Passport Match</h2>
+          </div>
+          <div class="arcade-scores">
+            <span>Moves <strong data-memory-moves>0</strong></span>
+            <span>Best <strong data-memory-best>—</strong></span>
+          </div>
+        </div>
+        <p class="arcade-desc">
+          Flip pairs of passport stamps and match every country. Fewer moves is better.
+        </p>
+        <div
+          class="arcade-memory-grid"
+          data-memory-grid
+          role="group"
+          aria-label="Passport Match cards"
+        ></div>
+        <p class="arcade-status" data-memory-status role="status" aria-live="polite">
+          Flip a card to begin.
+        </p>
+        <div class="arcade-controls">
+          <button type="button" class="arcade-btn arcade-btn-primary" data-memory-restart>
+            <Icon name="lucide:rotate-ccw" class="size-4" /> New deck
+          </button>
+          <button type="button" class="arcade-btn" data-memory-copy>
+            <Icon name="lucide:copy" class="size-4" /> Copy result
+          </button>
+        </div>
+      </article>
+
+      <article class="arcade-card" data-game="trivia" aria-labelledby="arcade-trivia-title">
+        <div class="arcade-card-head">
+          <div>
+            <p class="arcade-kicker">Game 05</p>
+            <h2 id="arcade-trivia-title" class="text-2xl font-bold">Sadman Trivia</h2>
+          </div>
+          <div class="arcade-scores">
+            <span>Score <strong data-trivia-score>0</strong></span>
+            <span>Best <strong data-trivia-best>0</strong></span>
+          </div>
+        </div>
+        <p class="arcade-desc">
+          Five questions generated from real blog and reading metadata. How well do you know this
+          corner of the internet?
+        </p>
+        <p class="arcade-hint" data-trivia-progress>Question 1 of 5</p>
+        <p class="arcade-trivia-question" data-trivia-question>Loading question…</p>
+        <div
+          class="arcade-trivia-options"
+          data-trivia-options
+          role="group"
+          aria-label="Answer choices"
+        ></div>
+        <p class="arcade-status" data-trivia-status role="status" aria-live="polite">
+          Pick an answer to begin.
+        </p>
+        <div class="arcade-controls">
+          <button type="button" class="arcade-btn arcade-btn-primary" data-trivia-next hidden>
+            Next question
+          </button>
+          <button type="button" class="arcade-btn" data-trivia-restart>
+            <Icon name="lucide:rotate-ccw" class="size-4" /> Restart
+          </button>
+          <button type="button" class="arcade-btn" data-trivia-copy>
+            <Icon name="lucide:copy" class="size-4" /> Copy result
+          </button>
+        </div>
+      </article>
     </div>
 
     <p class="text-center text-xs text-muted-foreground">
@@ -178,3 +342,5 @@ const safeJson = (value: unknown) => JSON.stringify(value).replace(/</g, '\\u003
 <script type="application/json" id="arcade-books-data" set:html={safeJson(books)} />
 <script type="application/json" id="arcade-posts-data" set:html={safeJson(guessPosts)} />
 <script type="application/json" id="arcade-sentences-data" set:html={safeJson(sentences)} />
+<script type="application/json" id="arcade-memory-data" set:html={safeJson(memoryPairs)} />
+<script type="application/json" id="arcade-trivia-data" set:html={safeJson(triviaQuestions)} />

@@ -21,6 +21,7 @@
     "trakt:login": "node scripts/trakt-auth.mjs",
     "guestbook:admin": "node scripts/guestbook-admin.mjs",
     "hardcover:sync": "node scripts/hardcover-sync.mjs",
+    "photos:suggest": "node scripts/photos-suggest.mjs",
     "astro": "astro",
     "prettier": "prettier --write **/*.{ts,tsx,css,astro} --ignore-path .gitignore",
     "perf": "bash scripts/perf-audit.sh"
