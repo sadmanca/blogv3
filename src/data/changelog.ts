@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     tags: ['reading', 'watching', 'polish', 'design'],
     href: '/reading/',
     items: [
-      'Pointer-tracked dock magnification: the hovered cover scales up to 1.3× and lifts with a soft shadow while neighbours in the same row ease down by cursor distance',
+      'Pointer-tracked dock magnification: the cover under the cursor scales up to 1.3× and lifts with a soft shadow while neighbours in the same row only get a subtle nudge (1–4%)',
       'Removed the paint containment that was clipping hovered covers inside their grid cell, so the image now visibly grows beyond its cell',
       'Applies to /reading/, /watching/, yearly reading/watching posts, and /year/<year>/ pages; skipped on touch devices and with prefers-reduced-motion',
       'Click-to-zoom (MediumZoom), year filter chips, and library filters keep working unchanged',
