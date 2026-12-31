@@ -1,4 +1,5 @@
 import * as arcade from './arcade'
+import * as dockGrid from './dock-grid'
 import * as guestbook from './guestbook'
 import * as katex from './katex'
 import * as library from './library'
@@ -31,6 +32,7 @@ export type Controller = {
  */
 const controllers: Controller[] = [
   arcade,
+  dockGrid,
   guestbook,
   tocSidebar,
   tocHeader,

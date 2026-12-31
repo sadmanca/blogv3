@@ -118,14 +118,15 @@ function formatDate(dateString: any) {
 
 <div class={`mt-${gridMarginTop} trakt wide-img`}>
   <div
-    class="grid gap-2"
+    class="grid gap-2 dock-grid"
+    data-dock-grid
     style="grid-template-columns: repeat(auto-fit, minmax(5.75rem, 6.25rem));"
   >
     {
       items.map((item: TraktItem) => (
         <div class="grid-card flex flex-col items-center group">
           <div class="h-36 w-24">
-            <div class="relative h-full w-full transform transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-11">
+            <div class="relative h-full w-full dock-media" data-dock-media>
               <div
                 class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900"
               >

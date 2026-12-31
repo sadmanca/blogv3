@@ -34,6 +34,15 @@ decisions/blockers. Scope tags: **S** (small), **M** (medium), **L** (large).
 - [x] **Live verification (first deployment)** — 53/55 checks passed via Puppeteer+HTTP (2 failures were test-script assumptions: key file length threshold + old key still live due to CI cache; both fixed); library tabs/keyboard, year pages, now, stats charts, 2026 posts, stories (9 rings + watched-2024), arcade memory 8/8 + trivia 5/5, photos albums/filmstrip/download/mobile, skip link, JSON-LD, APIs (counts/CORS/cache/ETag), llms/robots/new key file, ClientRouter roundtrip, zero console errors.
 - [x] **Final push + live verification** — commit `9b54f69` (cache + snapshot + `.indexnow-paused` removal + CI cache cleanup + docs); Workers Build `bd44df6c-fde0-478e-87f8-033b1403bcb6` success; deployment `00d73d89-8748-493d-b9c2-cdaa5325b435` (version `6e066c2a-c429-4d2c-80f3-8fa99a335baf`); live Puppeteer+HTTP suite 55/55 passed (library tabs/keyboard, year 2026/2024, now, stats charts, 2026 posts + last-updated footers, 9 stories incl. watched-2024, arcade memory/trivia, photos albums/filmstrip/download/mobile, skip link, JSON-LD, APIs counts/CORS/ETag/cache, llms/robots/new key file, old key 404, ClientRouter roundtrip, zero console errors).
 
+## Current batch (2026-12-31) — Dock-style grid hover
+
+- [x] **Dock-style magnify for book/poster grids** — fixed hovered covers being clipped/zoomed in place (`.grid-card` `content-visibility: auto` added paint containment; old `group-hover:scale-130` was clipped).
+  - New `src/scripts/controllers/dock-grid.ts` controller (registered in `controllers/index.ts`): pointer-tracked row magnification on fine-pointer devices, rAF-throttled, 1.3× max at cursor center easing to 1× over 180 px, vertical lift + shadow + dynamic z-index, resets on leave/scroll/resize, `data-dock-ready` flag.
+  - CSS in `src/styles/global.css`: removed `.grid-card` content-visibility/contain, added `.dock-grid` room (`padding-top: 2.5rem; margin-top: -1rem` under hover+fine pointer+no reduced motion), `.dock-media` transform/transition/shadow, progressive pre-JS hover fallback, reduced-motion disable.
+  - Applied to `GoodreadsGrid`, `TraktGrid` (source/year/challenge grids) and `/watching/` `.media-grid` (via `data-dock-grid` / `data-dock-media`); click MediumZoom + year/library filters still work.
+  - Local verification: `astro check` 0 errors (19 hints), build success; new Puppeteer dock suite 31/31 passed (scale/neighbor falloff, row isolation, clip/overflow checks, gap hover, filter re-measure, MediumZoom, mobile/no-hover, reduced motion, watching library, zero console errors); existing regression suite 134/134 passed.
+  - [ ] Deploy + live verification + IndexNow cache refresh — in progress.
+
 ## Current batch (shipped)
 
 - [x] **Reading data migration: Goodreads → Hardcover** — commit `c052ca2`, Workers Build success, deployment `4f9ddccf…` at 100%

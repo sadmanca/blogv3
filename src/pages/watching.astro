@@ -392,8 +392,9 @@ const typeFilters = [
     </div>
 
     <div
-      class="media-grid"
+      class="media-grid dock-grid"
       data-media-grid
+      data-dock-grid
     >
       {
         allItems.map((item) => {
@@ -408,7 +409,7 @@ const typeFilters = [
               data-media-item-decade={decade}
             >
               <div class="relative h-36 w-24">
-                <div class="relative h-full w-full transform transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-20">
+                <div class="relative h-full w-full dock-media" data-dock-media>
                   <div class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900">
                     <div class="flex h-12 w-12 items-center justify-center rounded-xl">
                       <Icon name="lucide:image" class="h-10 w-10 text-gray-400 dark:text-gray-700" />
@@ -547,8 +548,7 @@ const typeFilters = [
   }
   .media-filter-count {
     font-size: 0.7rem;
-    font-weight: 500;
-    opacity: 0.75;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 </style>

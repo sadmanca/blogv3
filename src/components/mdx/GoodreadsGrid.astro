@@ -202,8 +202,7 @@ const filterChips = filterable
   }
   .book-filter-count {
     font-size: 0.75rem;
-    font-weight: 500;
-    opacity: 0.75;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
   }
 </style>
@@ -231,7 +230,8 @@ const filterChips = filterable
     )
   }
   <div
-    class="grid gap-2"
+    class="grid gap-2 dock-grid"
+    data-dock-grid
     style="grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));"
   >
     {
@@ -241,7 +241,7 @@ const filterChips = filterable
         return (
           <div class="grid-card flex flex-col items-center group" data-read-year={year ?? ''}>
             <div class="h-36 w-24">
-              <div class="relative h-full w-full transform transition-all duration-300 group-hover:-translate-y-1 group-hover:scale-130 origin-bottom z-10 group-hover:z-20">
+              <div class="relative h-full w-full dock-media" data-dock-media>
                 <div class="placeholder rounded-lg bg-gray-200 dark:bg-gray-900">
                   <div class="h-12 w-12 rounded-xl flex items-center justify-center">
                     <Icon name="lucide:image" class="h-10 w-10 text-gray-400 dark:text-gray-700" />
